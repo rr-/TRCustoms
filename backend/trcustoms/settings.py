@@ -157,6 +157,7 @@ DATABASES = {
         "HOST": os.environ.get("POSTGRES_HOST", "trcustoms-db"),
         "PORT": int(os.environ.get("POSTGRES_PORT", "5432")),
         "CONN_MAX_AGE": 60,
+        "CONN_HEALTH_CHECKS": True,
         "OPTIONS": {
             "options": f"-c statement_timeout={DB_STATEMENT_TIMEOUT}",
         },
