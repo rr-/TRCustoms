@@ -1,4 +1,4 @@
-FROM python:3.11
+FROM python:3.15
 
 COPY --from=ghcr.io/astral-sh/uv:0.11 /uv /uvx /bin/
 

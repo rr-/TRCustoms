@@ -3,6 +3,11 @@
 # file hooks (e.g. prettier) onto COMMIT_EDITMSG.
 default_stages: [pre-commit]
 
+# Python hooks run on the project's Python: prek otherwise picks the newest
+# one installed, which pylint's dill dependency may not support yet.
+default_language_version:
+  python: python3.15
+
 repos:
   - repo: https://github.com/astral-sh/ruff-pre-commit
     rev: v0.11.11
