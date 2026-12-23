@@ -69,10 +69,6 @@ class WalkthroughViewSet(
         "last_user_content_updated",
         "level__name",
         "level_id",
-        "trle_rating_atmosphere",
-        "trle_rating_enemies",
-        "trle_rating_gameplay",
-        "trle_rating_lighting",
     ]
 
     permission_classes = [AllowNone]
