@@ -1,7 +1,6 @@
 from datetime import timedelta
 
 import pytest
-from django.core.cache import cache
 from django.utils import timezone
 from rest_framework.test import APIClient
 
@@ -33,7 +32,6 @@ def test_featured_levels_skip_hidden_levels() -> None:
 
 @pytest.mark.django_db
 def test_genre_counts_skip_hidden_levels() -> None:
-    cache.clear()
     genre = GenreFactory(name="Atlantis")
     LevelFactory(genres=[genre])
     LevelFactory(genres=[genre], release_date=tomorrow())
