@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" role="img" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
+  <title>Creative AI Use</title>
+  <desc>The release contains noticeably AI-generated creative content, including visuals, audio, writing or level design.</desc>
+  <rect x="4.5" y="4.5" width="15" height="15" rx="3"/>
+  <path d="M9 2v2.5M15 2v2.5M9 19.5V22M15 19.5V22M2 9h2.5M2 15h2.5M19.5 9H22M19.5 15H22"/>
+  <path stroke-width="1.6" d="M12 7.6Q12.95 11.05 16.4 12 12.95 12.95 12 16.4 11.05 12.95 7.6 12 11.05 11.05 12 7.6Z"/>
+</svg>

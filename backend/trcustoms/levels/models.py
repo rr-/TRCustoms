@@ -1,5 +1,13 @@
 from django.db import models
-from django.db.models import Exists, F, OuterRef, Q, UniqueConstraint, Value
+from django.db.models import (
+    Exists,
+    F,
+    OuterRef,
+    Q,
+    Subquery,
+    UniqueConstraint,
+    Value,
+)
 from django.db.models.functions import Coalesce, Lower
 from django.utils import timezone
 
@@ -84,6 +92,52 @@ class LevelQuerySet(models.QuerySet):
                 Value(-0.5),
                 output_field=models.FloatField(),
             )
+        )
+
+    def with_labels(self) -> models.QuerySet:
+        # Compare with every public release, independently of listing filters.
+        public_levels = Level.objects.public()
+        first_release = (
+            public_levels.filter(authors=OuterRef("pk"))
+            .order_by("release_date", F("created").asc(nulls_last=True), "pk")
+            .values("pk")[:1]
+        )
+        best_rating = (
+            public_levels.filter(
+                authors=OuterRef("pk"), rating_class__position__gt=0
+            )
+            .order_by("-rating_class__position")
+            .values("rating_class__position")[:1]
+        )
+        # Restrict the planner's hashed EXISTS subplans to this batch, rather
+        # than calculating rankings for the whole catalogue before LIMIT.
+        authors = User.objects.filter(
+            authored_levels__pk__in=Subquery(self.values("pk")),
+            authored_levels__pk=OuterRef("pk"),
+            authored_levels__is_approved=True,
+            authored_levels__release_date__lte=timezone.localdate(),
+        )
+        holiday_tags = Level.tags.through.objects.filter(
+            level_id=OuterRef("pk"),
+            tag__name__iregex=(
+                r"^(Christmas|Easter|Halloween|New years|Samhain|Holiday)$"
+            ),
+        )
+        return self.annotate(
+            is_debut=Exists(
+                authors.annotate(first_release=Subquery(first_release)).filter(
+                    first_release=OuterRef("pk")
+                )
+            ),
+            is_event=Exists(
+                Level.events.through.objects.filter(level_id=OuterRef("pk"))
+            ),
+            is_holiday=Exists(holiday_tags),
+            is_best_work=Exists(
+                authors.annotate(best_rating=Subquery(best_rating)).filter(
+                    best_rating=OuterRef("rating_class__position")
+                )
+            ),
         )
 
     def with_video_only_walkthroughs(self) -> models.QuerySet:

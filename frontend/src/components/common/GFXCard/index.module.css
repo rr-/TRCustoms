@@ -1,6 +1,6 @@
 .card,
 .stripe {
-  color: white;
+  color: var(--media-fg-color);
   text-decoration: none;
 }
 
@@ -19,7 +19,7 @@
   align-items: center;
   line-height: 1.33rem;
   border: 0 solid var(--link-color);
-  background: rgba(0, 0, 0, 0.5);
+  background: var(--media-overlay-bg-color);
   padding: 0 0.75rem;
 }
 
@@ -67,5 +67,5 @@
   right: 0;
   bottom: 0;
   border-top-width: 2px;
-  background: rgba(0, 0, 0, 0.6);
+  background: var(--media-caption-bg-color);
 }

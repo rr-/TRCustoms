@@ -41,6 +41,18 @@
 
 .description {
   width: 100%;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.bottomRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  margin-top: auto;
 }
 
 .status {

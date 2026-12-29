@@ -1,4 +1,14 @@
 [data-theme] {
+  /* Media overlays need stable contrast over photographs in every theme. */
+  --media-fg-color: white;
+  --media-contrast-color: black;
+  --media-nav-color: silver;
+  --modal-dim-bg-color: rgba(0, 0, 0, 0.8);
+  --media-overlay-bg-color: rgba(0, 0, 0, 0.5);
+  --media-caption-bg-color: rgba(0, 0, 0, 0.6);
+  --media-overlay-glow-color: rgba(255, 255, 255, 0.7);
+  --media-overlay-hover-glow-color: rgba(255, 255, 255, 0.5);
+
   --v2-bg-color-1: var(--primary-color);
   --v2-bg-color-2: var(--label-bg-color);
   --v2-bg-color-3: color-mix(

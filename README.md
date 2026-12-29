@@ -101,3 +101,11 @@ the project repository by running the following commands:
 python3 -m pip install pre-commit
 pre-commit install
 ```
+
+### Theme colors
+
+Run `npm run lint` in `frontend` to lint frontend code and CSS. Color literals
+belong in `frontend/src/themes.css`; component styles must use theme variables.
+The CSS rule also checks custom properties and variable fallbacks. Relative
+color adjustments and mixes based on theme variables are allowed, as are
+`transparent` and `currentColor`.

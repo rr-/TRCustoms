@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" role="img" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
+  <title>Debut</title>
+  <desc>The builder's first publicly released custom level.</desc>
+  <path d="M6 21h12M12 21v-4c0-2.1.15-3.5.5-4.25"/>
+  <path d="M12 14C7.25 15.2 3.6 12.6 2.5 8 7.4 6.9 10.7 9 12 14ZM12.5 12.75C12.5 6.9 15.75 3.5 21.5 3c.15 5.8-3.25 9.25-9 9.75Z"/>
+</svg>

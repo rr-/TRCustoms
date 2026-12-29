@@ -3239,6 +3239,20 @@ components:
       - total_reviews
       - total_walkthroughs
       - walkthroughs
+    LabelsEnum:
+      enum:
+      - debut
+      - event
+      - holiday
+      - creative-ai-use
+      - best-work
+      type: string
+      description: |-
+        * `debut` - Debut
+        * `event` - Event
+        * `holiday` - Holiday
+        * `creative-ai-use` - Creative AI Use
+        * `best-work` - Best Work
     LevelCategoryRatings:
       type: object
       properties:
@@ -3335,6 +3349,11 @@ components:
           format: date
         has_creative_ai:
           type: boolean
+        labels:
+          type: array
+          items:
+            $ref: '#/components/schemas/LabelsEnum'
+          readOnly: true
         cover:
           allOf:
           - $ref: '#/components/schemas/UploadedFileNested'
@@ -3435,6 +3454,7 @@ components:
       - genres
       - id
       - is_approved
+      - labels
       - last_file
       - last_updated
       - last_user_content_updated
@@ -3662,6 +3682,11 @@ components:
           format: date
         has_creative_ai:
           type: boolean
+        labels:
+          type: array
+          items:
+            $ref: '#/components/schemas/LabelsEnum'
+          readOnly: true
         cover:
           allOf:
           - $ref: '#/components/schemas/UploadedFileNested'
@@ -3736,6 +3761,7 @@ components:
       - genres
       - id
       - is_approved
+      - labels
       - last_file
       - last_updated
       - last_user_content_updated
@@ -4519,6 +4545,11 @@ components:
           format: date
         has_creative_ai:
           type: boolean
+        labels:
+          type: array
+          items:
+            $ref: '#/components/schemas/LabelsEnum'
+          readOnly: true
         cover:
           allOf:
           - $ref: '#/components/schemas/UploadedFileNested'

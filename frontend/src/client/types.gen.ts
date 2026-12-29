@@ -178,6 +178,15 @@ export type GlobalStats = {
     walkthroughs: WalkthroughStat;
 };
 
+/**
+ * * `debut` - Debut
+ * * `event` - Event
+ * * `holiday` - Holiday
+ * * `creative-ai-use` - Creative AI Use
+ * * `best-work` - Best Work
+ */
+export type LabelsEnum = 'debut' | 'event' | 'holiday' | 'creative-ai-use' | 'best-work';
+
 export type LevelCategoryRatings = {
     category: string;
     total_points: number;
@@ -199,6 +208,7 @@ export type LevelDetails = {
     readonly created: string | null;
     release_date?: string;
     has_creative_ai?: boolean;
+    readonly labels: Array<LabelsEnum>;
     cover: UploadedFileNested;
     readonly screenshots: Array<LevelScreenshot>;
     external_links?: Array<LevelExternalLink>;
@@ -271,6 +281,7 @@ export type LevelListing = {
     readonly created: string | null;
     release_date?: string;
     has_creative_ai?: boolean;
+    readonly labels: Array<LabelsEnum>;
     cover: UploadedFileNested;
     readonly screenshots: Array<LevelScreenshot>;
     external_links?: Array<LevelExternalLink>;
@@ -529,6 +540,7 @@ export type PatchedLevelDetails = {
     readonly created?: string | null;
     release_date?: string;
     has_creative_ai?: boolean;
+    readonly labels?: Array<LabelsEnum>;
     cover?: UploadedFileNested;
     readonly screenshots?: Array<LevelScreenshot>;
     external_links?: Array<LevelExternalLink>;

@@ -1,5 +1,6 @@
 import styles from "./index.module.css";
 import { DataList } from "src/components/common/DataList";
+import { LevelLabels } from "src/components/common/LevelLabels";
 import { LevelRating } from "src/components/common/LevelRating";
 import { Link } from "src/components/common/Link";
 import { IconClock } from "src/components/icons";
@@ -70,12 +71,6 @@ const LevelView = ({ level }: LevelViewProps) => {
       {level.genres.map((tag) => tag.name).join(", ") ||
         EMPTY_INPUT_PLACEHOLDER}
       <br />
-      {level.has_creative_ai && (
-        <>
-          <strong>Creative AI Use</strong>
-          <br />
-        </>
-      )}
       Engine: {level.engine.name}
       <br />
       <span className={styles.publishedDate}>
@@ -139,7 +134,10 @@ const LevelView = ({ level }: LevelViewProps) => {
 
         {details}
 
-        {download}
+        <div className={styles.bottomRow}>
+          {download}
+          <LevelLabels level={level} />
+        </div>
       </div>
     </article>
   );

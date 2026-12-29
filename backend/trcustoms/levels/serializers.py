@@ -14,6 +14,7 @@ from trcustoms.engines.models import Engine
 from trcustoms.engines.serializers import EngineNestedSerializer
 from trcustoms.genres.models import Genre
 from trcustoms.genres.serializers import GenreNestedSerializer
+from trcustoms.levels.consts import LevelLabel
 from trcustoms.levels.downloads import sign_level_file_download
 from trcustoms.levels.models import (
     FeaturedLevel,
@@ -105,7 +106,46 @@ class LevelNestedSerializer(serializers.ModelSerializer):
         fields = ["id", "name", "cover"]
 
 
+class LevelListSerializer(serializers.ListSerializer):
+    def to_representation(self, data: Any) -> list[dict[str, Any]]:
+        # DRF paginates before serializing. Calculate labels only for the
+        # displayed page, while rankings still compare all public releases.
+        levels = list(data)
+        annotations = (
+            Level.objects.filter(pk__in=[level.pk for level in levels])
+            .with_labels()
+            .values("pk", "is_debut", "is_event", "is_holiday", "is_best_work")
+        )
+        by_id = {row["pk"]: row for row in annotations}
+        for level in levels:
+            for field, value in by_id[level.pk].items():
+                if field != "pk":
+                    setattr(level, field, value)
+        return super().to_representation(levels)
+
+
 class LevelListingSerializer(serializers.ModelSerializer):
+    labels = serializers.SerializerMethodField()
+
+    @extend_schema_field(
+        serializers.ListField(
+            child=serializers.ChoiceField(choices=LevelLabel.choices)
+        )
+    )
+    def get_labels(self, instance: Level) -> list[str]:
+        # Listings arrive annotated in one query. Other consumers (details,
+        # writes, and featured levels) use the current database state.
+        if not hasattr(instance, "is_debut"):
+            instance = Level.objects.filter(pk=instance.pk).with_labels().get()
+        flags = [
+            (LevelLabel.DEBUT, instance.is_debut),
+            (LevelLabel.EVENT, instance.is_event),
+            (LevelLabel.HOLIDAY, instance.is_holiday),
+            (LevelLabel.CREATIVE_AI_USE, instance.has_creative_ai),
+            (LevelLabel.BEST_WORK, instance.is_best_work),
+        ]
+        return [label for label, enabled in flags if enabled]
+
     name = CustomCharField(validators=[MaxLengthValidator(100)])
 
     download_count = serializers.ReadOnlyField()
@@ -184,6 +224,7 @@ class LevelListingSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Level
+        list_serializer_class = LevelListSerializer
         fields = [
             "id",
             "name",
@@ -204,6 +245,7 @@ class LevelListingSerializer(serializers.ModelSerializer):
             "created",
             "release_date",
             "has_creative_ai",
+            "labels",
             "cover",
             "screenshots",
             "external_links",

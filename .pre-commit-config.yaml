@@ -38,6 +38,12 @@ repos:
         exclude: "backend/.*/templates/|frontend/src/client/|frontend/openapi/"
   - repo: local
     hooks:
+      - id: theme-colors
+        name: CSS colors use theme variables
+        entry: npm --prefix frontend run lint:css
+        language: system
+        pass_filenames: false
+        files: ^frontend/(src/.*\.css|lint/theme-colors\.mjs|stylelint\.config\.mjs)$
       - id: commit-msg-50-72
         name: commit message 50/72 rule
         entry: python3 scripts/check_commit_msg.py
