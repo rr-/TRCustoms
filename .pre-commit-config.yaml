@@ -1,6 +1,7 @@
 # File hooks run at the pre-commit stage; the message hook below opts into
 # commit-msg explicitly, so installing the commit-msg stage doesn't drag the
 # file hooks (e.g. prettier) onto COMMIT_EDITMSG.
+default_install_hook_types: [pre-commit, commit-msg]
 default_stages: [pre-commit]
 
 # Python hooks run on the project's Python: prek otherwise picks the newest
@@ -44,8 +45,8 @@ repos:
         language: system
         pass_filenames: false
         files: ^frontend/(src/.*\.css|lint/theme-colors\.mjs|stylelint\.config\.mjs)$
-      - id: commit-msg-50-72
-        name: commit message 50/72 rule
+      - id: commit-msg-style
+        name: commit message module prefix and 50/72 rule
         entry: python3 scripts/check_commit_msg.py
         language: system
         stages: [commit-msg]

@@ -109,3 +109,19 @@ belong in `frontend/src/themes.css`; component styles must use theme variables.
 The CSS rule also checks custom properties and variable fallbacks. Relative
 color adjustments and mixes based on theme variables are allowed, as are
 `transparent` and `currentColor`.
+
+### Commit messages
+
+Use `module: imperative description`, naming the area changed, for example
+`levels: add labels` or `backend+frontend: share validation`. Spell prefixes
+as files or folders: lowercase, underscores within names, `/` between folders,
+and `+` between modules. Conventional Commit types (`feat:`, `fix(levels):`,
+etc.) are rejected. Keep the subject at most 50 characters, without a final
+period, and separate a body with a blank line. Wrap body lines at 72 characters
+and omit trailers, including `Co-Authored-By` and `Signed-off-by`.
+
+Run `prek install` to install both file and commit message hooks. CI also
+validates every new commit on pushes and pull requests, so skipping a local
+hook does not skip validation. Run `python3 -m unittest discover -s scripts/tests`
+to test the checker, or `python3 scripts/check_commit_msg.py --range BASE..HEAD`
+to check a branch.
