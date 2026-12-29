@@ -167,6 +167,10 @@ const LevelSidebar = ({ level }: LevelSidebarProps) => {
           )}
         </DefinitionItem>
 
+        {level.has_creative_ai && (
+          <DefinitionItem term="Creative AI Use">Yes</DefinitionItem>
+        )}
+
         <DefinitionItem term="Tags">
           {level.tags.length ? (
             <ul className={styles.basicInfoList}>

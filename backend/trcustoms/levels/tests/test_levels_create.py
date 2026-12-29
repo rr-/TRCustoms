@@ -43,7 +43,10 @@ def test_level_creation_missing_fields(auth_api_client: APIClient) -> None:
 
 
 @pytest.mark.django_db
-def test_level_creation_success(auth_api_client: APIClient) -> None:
+@pytest.mark.parametrize("has_creative_ai", [True, False])
+def test_level_creation_success(
+    auth_api_client: APIClient, has_creative_ai: bool
+) -> None:
     engine = EngineFactory()
     duration = DurationFactory()
     difficulty = DifficultyFactory()
@@ -63,6 +66,7 @@ def test_level_creation_success(auth_api_client: APIClient) -> None:
         data={
             "name": "Test level",
             "description": "Test description",
+            "has_creative_ai": has_creative_ai,
             "engine_id": engine.id,
             "duration_id": duration.id,
             "difficulty_id": difficulty.id,
@@ -93,6 +97,8 @@ def test_level_creation_success(auth_api_client: APIClient) -> None:
     level = Level.objects.get(id=data["id"])
     assert level.name == "Test level"
     assert level.description == "Test description"
+    assert level.has_creative_ai is has_creative_ai
+    assert data["has_creative_ai"] is has_creative_ai
     assert level.engine == engine
     assert level.duration == duration
     assert level.difficulty == difficulty

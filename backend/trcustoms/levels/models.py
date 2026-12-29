@@ -160,6 +160,7 @@ class Level(UserContentDatesInfo, DatesInfo):
     is_pending_approval = models.BooleanField(default=True)
     is_approved = models.BooleanField(default=False)
     rejection_reason = models.CharField(max_length=500, null=True, blank=True)
+    has_creative_ai = models.BooleanField(default=False)
     release_date = models.DateField(default=timezone.localdate, db_index=True)
     announced_at = models.DateTimeField(null=True, blank=True)
 

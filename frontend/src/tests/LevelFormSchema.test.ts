@@ -45,6 +45,8 @@ const validValues = {
   cover_id: 1,
   screenshot_ids: [10],
   file_id: 5,
+  release_date: "2026-10-12",
+  has_creative_ai: 0,
 } as unknown as LevelFormValues;
 
 const erroredPaths = (values: unknown, isEdit = false): unknown[] => {
@@ -97,4 +99,25 @@ test("applyLevelServerErrors maps backend field names to the form", () => {
   assert.equal(applied, true);
   assert.ok(calls.includes("genres"));
   assert.ok(calls.includes("name"));
+});
+
+test("requires an explicit AI choice and a release date on create", () => {
+  assert.ok(
+    erroredPaths({ ...validValues, has_creative_ai: undefined }).includes(
+      "has_creative_ai",
+    ),
+  );
+  assert.ok(
+    erroredPaths({ ...validValues, release_date: undefined }).includes(
+      "release_date",
+    ),
+  );
+  assert.equal(
+    buildLevelPayload({ ...validValues, has_creative_ai: 0 }).has_creative_ai,
+    false,
+  );
+  assert.equal(
+    buildLevelPayload({ ...validValues, has_creative_ai: 1 }).has_creative_ai,
+    true,
+  );
 });

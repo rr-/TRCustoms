@@ -3333,6 +3333,8 @@ components:
         release_date:
           type: string
           format: date
+        has_creative_ai:
+          type: boolean
         cover:
           allOf:
           - $ref: '#/components/schemas/UploadedFileNested'
@@ -3658,6 +3660,8 @@ components:
         release_date:
           type: string
           format: date
+        has_creative_ai:
+          type: boolean
         cover:
           allOf:
           - $ref: '#/components/schemas/UploadedFileNested'
@@ -4513,6 +4517,8 @@ components:
         release_date:
           type: string
           format: date
+        has_creative_ai:
+          type: boolean
         cover:
           allOf:
           - $ref: '#/components/schemas/UploadedFileNested'

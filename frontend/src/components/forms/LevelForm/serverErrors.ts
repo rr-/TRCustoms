@@ -25,6 +25,7 @@ const applyLevelServerErrors = (
     screenshot_ids: data.screenshot_ids,
     file_id: data.file_id,
     release_date: data.release_date,
+    has_creative_ai: data.has_creative_ai,
   };
   let applied = false;
   for (const [field, value] of Object.entries(fieldErrors)) {

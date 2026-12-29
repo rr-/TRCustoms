@@ -203,6 +203,7 @@ class LevelListingSerializer(serializers.ModelSerializer):
             "uploader",
             "created",
             "release_date",
+            "has_creative_ai",
             "cover",
             "screenshots",
             "external_links",

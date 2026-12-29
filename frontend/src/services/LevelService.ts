@@ -129,7 +129,9 @@ const update = async (
 ): Promise<LevelDetails> => {
   const { data } = await levelsPartialUpdate({
     path: { id: levelId },
-    body: filterFalsyObjectValues({ ...payload }),
+    body: Object.fromEntries(
+      Object.entries(payload).filter(([, value]) => value !== undefined),
+    ),
     throwOnError: true,
   });
   return data;

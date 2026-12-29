@@ -198,6 +198,7 @@ export type LevelDetails = {
     uploader: UserNested;
     readonly created: string | null;
     release_date?: string;
+    has_creative_ai?: boolean;
     cover: UploadedFileNested;
     readonly screenshots: Array<LevelScreenshot>;
     external_links?: Array<LevelExternalLink>;
@@ -269,6 +270,7 @@ export type LevelListing = {
     uploader: UserNested;
     readonly created: string | null;
     release_date?: string;
+    has_creative_ai?: boolean;
     cover: UploadedFileNested;
     readonly screenshots: Array<LevelScreenshot>;
     external_links?: Array<LevelExternalLink>;
@@ -526,6 +528,7 @@ export type PatchedLevelDetails = {
     uploader?: UserNested;
     readonly created?: string | null;
     release_date?: string;
+    has_creative_ai?: boolean;
     cover?: UploadedFileNested;
     readonly screenshots?: Array<LevelScreenshot>;
     external_links?: Array<LevelExternalLink>;
@@ -1236,6 +1239,7 @@ export type LevelDetailsWritable = {
     tag_ids: Array<number>;
     author_ids: Array<number>;
     release_date?: string;
+    has_creative_ai?: boolean;
     external_links?: Array<LevelExternalLinkWritable>;
     cover_id: number;
     screenshot_ids: Array<number>;
@@ -1281,6 +1285,7 @@ export type LevelListingWritable = {
     tag_ids: Array<number>;
     author_ids: Array<number>;
     release_date?: string;
+    has_creative_ai?: boolean;
     external_links?: Array<LevelExternalLinkWritable>;
 };
 
@@ -1487,6 +1492,7 @@ export type PatchedLevelDetailsWritable = {
     tag_ids?: Array<number>;
     author_ids?: Array<number>;
     release_date?: string;
+    has_creative_ai?: boolean;
     external_links?: Array<LevelExternalLinkWritable>;
     cover_id?: number;
     screenshot_ids?: Array<number>;

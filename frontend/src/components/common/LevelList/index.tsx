@@ -70,6 +70,12 @@ const LevelView = ({ level }: LevelViewProps) => {
       {level.genres.map((tag) => tag.name).join(", ") ||
         EMPTY_INPUT_PLACEHOLDER}
       <br />
+      {level.has_creative_ai && (
+        <>
+          <strong>Creative AI Use</strong>
+          <br />
+        </>
+      )}
       Engine: {level.engine.name}
       <br />
       <span className={styles.publishedDate}>
