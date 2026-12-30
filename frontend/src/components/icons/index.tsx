@@ -53,3 +53,4 @@ export * from "src/components/icons/IconX";
 export * from "src/components/icons/IconXCircle";
 export * from "src/components/icons/IconReddit";
 export * from "src/components/icons/IconSocials";
+export * from "src/components/icons/IconDice";

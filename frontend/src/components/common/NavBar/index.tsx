@@ -1,14 +1,19 @@
 import styles from "./index.module.css";
+import { useState } from "react";
+import { useRef } from "react";
 import { useEffect } from "react";
 import type { LinkProps, NavLinkProps } from "react-router-dom";
 import { Link } from "react-router-dom";
 import { NavLink } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { useLocation } from "react-router-dom";
 import { useResolvedPath } from "react-router-dom";
 import appStyles from "src/components/App/index.module.css";
 import { Logo } from "src/components/common/Logo";
 import { PermissionGuard } from "src/components/common/PermissionGuard";
 import { UserPicture } from "src/components/common/UserPicture";
+import { IconDice } from "src/components/icons";
+import { LevelService } from "src/services/LevelService";
 import { UserPermission } from "src/services/UserService";
 import { useConfig } from "src/stores/config";
 import { useUser } from "src/stores/user";
@@ -48,6 +53,51 @@ const LevelsNavLink = ({ children, to, ...rest }: LinkProps) => {
     <Link to={to} aria-current={ariaCurrent} className={className} {...rest}>
       {children}
     </Link>
+  );
+};
+
+const RandomLevelButton = () => {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const latestLocation = useRef(location.key);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    latestLocation.current = location.key;
+  }, [location.key]);
+
+  const chooseLevel = async () => {
+    setIsLoading(true);
+    setError(null);
+    const origin = location.key;
+    try {
+      const level = await LevelService.getRandomLevel();
+      if (latestLocation.current === origin) navigate(`/levels/${level.id}`);
+    } catch {
+      setError("Could not choose a level. Please try again.");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  return (
+    <>
+      <button
+        type="button"
+        aria-label="Random level"
+        title="Open a random level"
+        disabled={isLoading}
+        onClick={chooseLevel}
+      >
+        <IconDice />
+      </button>
+      {error && (
+        <span className={styles.randomError} role="alert">
+          {error}
+        </span>
+      )}
+    </>
   );
 };
 
@@ -136,6 +186,10 @@ const NavBar = () => {
             </li>
             <li className={styles.listItem}>
               <MyNavLink to={"/about"}>About</MyNavLink>
+            </li>
+
+            <li className={styles.listItem}>
+              <RandomLevelButton />
             </li>
 
             <li className={`${styles.listItem} ${styles.grow}`} />

@@ -878,6 +878,20 @@ paths:
       responses:
         '200':
           description: No response body
+  /api/levels/random/:
+    get:
+      operationId: levels_random_retrieve
+      tags:
+      - levels
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LevelNested'
+          description: ''
   /api/messages/quota/:
     get:
       operationId: messages_quota_retrieve

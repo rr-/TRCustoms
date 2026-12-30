@@ -65,7 +65,12 @@
   transition: background var(--transition-speed);
 
   .listItem {
-    a {
+    a,
+    button {
+      border: 0;
+      color: var(--link-color);
+      font: inherit;
+      text-decoration: none;
       padding: 0.3rem 1rem;
       display: inline-block;
       background: var(--my-bg-color);
@@ -113,4 +118,15 @@
   margin-left: 0.35em;
   vertical-align: middle;
   background: var(--failure-fg-color);
+}
+
+.secondary .listItem button:focus-visible {
+  outline: 2px solid var(--outline-color);
+  outline-offset: -2px;
+}
+
+.randomError {
+  display: inline-block;
+  padding: 0.3rem 1rem;
+  color: var(--failure-fg-color);
 }

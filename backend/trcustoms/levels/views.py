@@ -1,3 +1,4 @@
+import random
 from pathlib import Path
 
 from django.conf import settings
@@ -6,9 +7,10 @@ from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema, extend_schema_view
 from rest_framework import mixins, status, viewsets
 from rest_framework.decorators import action
-from rest_framework.exceptions import PermissionDenied
+from rest_framework.exceptions import NotFound, PermissionDenied
 from rest_framework.generics import get_object_or_404
 from rest_framework.permissions import AllowAny
+from rest_framework.request import Request
 from rest_framework.response import Response
 from storages.utils import clean_name
 
@@ -25,6 +27,7 @@ from trcustoms.levels.models import Level, LevelFile
 from trcustoms.levels.serializers import (
     LevelDetailsSerializer,
     LevelListingSerializer,
+    LevelNestedSerializer,
     LevelRatingStatsSerializer,
     LevelRejectionSerializer,
 )
@@ -70,6 +73,7 @@ class LevelViewSet(
     permission_classes_by_action = {
         "retrieve": [AllowAny],
         "list": [AllowAny],
+        "random": [AllowAny],
         "create": [HasPermission(UserPermission.UPLOAD_LEVELS)],
         "update": [
             HasPermission(UserPermission.EDIT_LEVELS) | IsAccessingOwnResource
@@ -146,6 +150,22 @@ class LevelViewSet(
             auth_user,
         )
         return queryset.visible_to(auth_user)
+
+    @extend_schema(responses=LevelNestedSerializer)
+    @action(
+        detail=False,
+        methods=["get"],
+        pagination_class=None,
+        filter_backends=[],
+    )
+    def random(self, request: Request) -> Response:
+        # Return a concrete public level; clients put its URL in history.
+        levels = Level.objects.public().order_by("pk")
+        count = levels.count()
+        if count == 0:
+            raise NotFound("No public levels are available.")
+        level = levels.select_related("cover")[random.randrange(count)]
+        return Response(LevelNestedSerializer(level).data)
 
     @action(detail=True, methods=["post"])
     def approve(self, request, pk: int) -> Response:

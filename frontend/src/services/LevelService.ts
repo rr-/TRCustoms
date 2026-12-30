@@ -5,6 +5,7 @@ import {
   levelsList,
   levelsPartialUpdate,
   levelsRatingStatsRetrieve,
+  levelsRandomRetrieve,
   levelsRejectCreate,
   levelsRetrieve,
 } from "src/client";
@@ -108,6 +109,11 @@ const getLevelById = async (levelId: number): Promise<LevelDetails> => {
   return data;
 };
 
+const getRandomLevel = async (): Promise<LevelNested> => {
+  const { data } = await levelsRandomRetrieve({ throwOnError: true });
+  return data;
+};
+
 const getRatingStats = async (levelId: number): Promise<LevelRatingStats> => {
   const { data } = await levelsRatingStatsRetrieve({
     path: { id: levelId },
@@ -168,6 +174,7 @@ const deleteLevel = async (levelId: number): Promise<void> => {
 const LevelService = {
   searchLevels,
   getLevelById,
+  getRandomLevel,
   getRatingStats,
   update,
   create,

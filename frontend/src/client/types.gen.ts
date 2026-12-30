@@ -2374,6 +2374,19 @@ export type LevelsRejectCreateResponses = {
     200: unknown;
 };
 
+export type LevelsRandomRetrieveData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/levels/random/';
+};
+
+export type LevelsRandomRetrieveResponses = {
+    200: LevelNested;
+};
+
+export type LevelsRandomRetrieveResponse = LevelsRandomRetrieveResponses[keyof LevelsRandomRetrieveResponses];
+
 export type MessagesQuotaRetrieveData = {
     body?: never;
     path?: never;
