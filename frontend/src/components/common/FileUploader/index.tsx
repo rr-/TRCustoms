@@ -1,6 +1,7 @@
 import "./index.css";
 import { uniqueId } from "lodash";
 import { useState } from "react";
+import { useRef } from "react";
 import { useEffect } from "react";
 import { useCallback } from "react";
 import { ProgressBar } from "src/components/common/ProgressBar";
@@ -29,6 +30,10 @@ const FileUploader = ({
   onUploadError,
   onUploadPercentChange,
 }: FileUploaderProps) => {
+  const controller = useRef<AbortController | null>(null);
+  const [pendingFiles, setPendingFiles] = useState<File[]>([]);
+  const [isPaused, setIsPaused] = useState(false);
+  useEffect(() => () => controller.current?.abort(), []);
   const [percentCompleted, setPercentCompleted] = useState<number | null>(null);
   const [elementId] = useState(uniqueId("FileUploader-"));
   const [dragCounter, setDragCounter] = useState(0);
@@ -45,11 +50,16 @@ const FileUploader = ({
     (files: File[]) => {
       onUploadError?.(null);
 
+      controller.current = new AbortController();
+      const signal = controller.current.signal;
+      setPercentCompleted(0);
+      setIsPaused(false);
+      setPendingFiles(files);
       const run = async () => {
+        const uploadedFiles: UploadedFile[] = [];
+        let remaining = files;
         try {
-          const uploadedFiles = [];
-
-          for (const file of files) {
+          for (const [index, file] of files.entries()) {
             const handleUploadProgress = (progressEvent: ProgressEvent) => {
               const fileSize = file.size || 0;
               const fraction = fileSize ? progressEvent.loaded / fileSize : 0;
@@ -67,16 +77,23 @@ const FileUploader = ({
               file,
               uploadType,
               handleUploadProgress,
+              signal,
             );
 
             uploadedFiles.push(uploadedFile);
+            remaining = files.slice(index + 1);
+            setPendingFiles(remaining);
           }
 
           setPercentCompleted(null);
           onUploadFinish?.(uploadedFiles);
         } catch (error) {
           setPercentCompleted(null);
-          handleError(error);
+          setPendingFiles(remaining);
+          if (uploadedFiles.length) onUploadFinish?.(uploadedFiles);
+          if (error instanceof Error && error.name === "AbortError")
+            setIsPaused(true);
+          else handleError(error);
         }
       };
       run();
@@ -189,6 +206,22 @@ const FileUploader = ({
           <>Drop a file here, or click on this box.</>
         )}
       </label>
+      {isUploading && (
+        <button type="button" onClick={() => controller.current?.abort()}>
+          Pause upload
+        </button>
+      )}
+      {!isUploading && pendingFiles.length > 0 && (
+        <div>
+          {isPaused && <p>Upload paused.</p>}
+          <button type="button" onClick={() => addFiles(pendingFiles)}>
+            Resume upload
+          </button>
+          <p>
+            After refreshing, select the same file to continue its saved upload.
+          </p>
+        </div>
+      )}
     </div>
   );
 };

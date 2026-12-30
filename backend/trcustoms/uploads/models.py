@@ -52,7 +52,7 @@ class UploadedFile(DatesInfo):
         blank=True, null=True, upload_to=upload_to, storage=user_upload_storage
     )
     md5sum = models.CharField(max_length=36, blank=True, null=True)
-    size = models.IntegerField()
+    size = models.BigIntegerField()
     status = models.CharField(
         choices=UploadStatus.choices,
         max_length=2,
@@ -65,3 +65,17 @@ class UploadedFile(DatesInfo):
 
     def __str__(self) -> str:
         return f"Uploaded file (id={self.pk}, upload_type={self.upload_type})"
+
+
+class UploadSession(DatesInfo):
+    uploaded_file = models.OneToOneField(
+        UploadedFile, on_delete=models.CASCADE, related_name="resume_session"
+    )
+    filename = models.CharField(max_length=255)
+    content_type = models.CharField(max_length=255)
+    total_size = models.PositiveBigIntegerField()
+    offset = models.PositiveBigIntegerField(default=0)
+    multipart_id = models.TextField(null=True, blank=True)
+
+    class Meta:
+        default_permissions = []

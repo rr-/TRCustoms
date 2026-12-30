@@ -931,6 +931,28 @@ export type UploadPresignResponse = {
 };
 
 /**
+ * Input for reserving a key and handing the client a presigned PUT.
+ */
+export type UploadSessionRequest = {
+    upload_type: UploadTypeEnum;
+    content_type: string;
+    size: number;
+    filename: string;
+};
+
+export type UploadSessionResponse = {
+    id: number;
+    offset: number;
+    size: number;
+    chunk_size: number;
+    url: string | null;
+    headers: {
+        [key: string]: string;
+    };
+    uploaded_file: UploadedFileDetails | null;
+};
+
+/**
  * * `up` - User picture
  * * `lb` - Level cover image
  * * `ls` - Level screenshot
@@ -1655,6 +1677,18 @@ export type ThreadDetailsWritable = {
 
 export type ThreadListingWritable = {
     last_message_at: string;
+};
+
+export type UploadSessionResponseWritable = {
+    id: number;
+    offset: number;
+    size: number;
+    chunk_size: number;
+    url: string | null;
+    headers: {
+        [key: string]: string;
+    };
+    uploaded_file: UploadedFileDetailsWritable | null;
 };
 
 export type UploadedFileDetailsWritable = {
@@ -3020,6 +3054,39 @@ export type UploadsRetrieveResponses = {
 
 export type UploadsRetrieveResponse = UploadsRetrieveResponses[keyof UploadsRetrieveResponses];
 
+export type UploadsChunkUpdateData = {
+    body?: Blob | File;
+    path: {
+        id: string;
+    };
+    query: {
+        offset: number;
+    };
+    url: '/api/uploads/{id}/chunk/';
+};
+
+export type UploadsChunkUpdateResponses = {
+    /**
+     * No response body
+     */
+    200: unknown;
+};
+
+export type UploadsCompleteCreateData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/uploads/{id}/complete/';
+};
+
+export type UploadsCompleteCreateResponses = {
+    200: UploadedFileDetails;
+};
+
+export type UploadsCompleteCreateResponse = UploadsCompleteCreateResponses[keyof UploadsCompleteCreateResponses];
+
 export type UploadsConfirmCreateData = {
     body?: never;
     path: {
@@ -3051,6 +3118,21 @@ export type UploadsFileRetrieveResponses = {
     200: unknown;
 };
 
+export type UploadsResumeRetrieveData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/uploads/{id}/resume/';
+};
+
+export type UploadsResumeRetrieveResponses = {
+    200: UploadSessionResponse;
+};
+
+export type UploadsResumeRetrieveResponse = UploadsResumeRetrieveResponses[keyof UploadsResumeRetrieveResponses];
+
 export type UploadsPresignCreateData = {
     body: UploadPresignRequest;
     path?: never;
@@ -3070,6 +3152,19 @@ export type UploadsPresignCreateResponses = {
 };
 
 export type UploadsPresignCreateResponse = UploadsPresignCreateResponses[keyof UploadsPresignCreateResponses];
+
+export type UploadsResumableCreateData = {
+    body: UploadSessionRequest;
+    path?: never;
+    query?: never;
+    url: '/api/uploads/resumable/';
+};
+
+export type UploadsResumableCreateResponses = {
+    200: UploadSessionResponse;
+};
+
+export type UploadsResumableCreateResponse = UploadsResumableCreateResponses[keyof UploadsResumableCreateResponses];
 
 export type UsersListData = {
     body?: never;

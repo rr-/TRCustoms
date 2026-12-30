@@ -2,6 +2,15 @@ import { uploadsRetrieve } from "src/client";
 import type { UploadedFileNested as UploadedFile } from "src/client";
 import { API_URL } from "src/constants";
 import { AuthService } from "src/services/AuthService";
+import { sendResumableUpload } from "src/services/ResumableUploadService";
+import {
+  authHeaders,
+  isUploadFailure,
+  parseBody,
+  sendXhr,
+  sniffContentType,
+} from "src/services/uploadTransport";
+import type { UploadFailure } from "src/services/uploadTransport";
 
 enum UploadType {
   UserPicture = "up",
@@ -19,34 +28,6 @@ const getFileById = async (fileId: number): Promise<UploadedFile> => {
   return data;
 };
 
-// A failed upload response, carrying the status so the caller can decide to
-// refresh-and-retry; body preserves the original parsed error for callers.
-interface UploadFailure {
-  status: number;
-  body: unknown;
-}
-
-const isUploadFailure = (value: unknown): value is UploadFailure =>
-  typeof value === "object" && value !== null && "status" in value;
-
-const SIGNATURES: Array<[number[], string]> = [
-  [[0x50, 0x4b, 0x03, 0x04], "application/zip"],
-  [[0x50, 0x4b, 0x05, 0x06], "application/zip"],
-  [[0x50, 0x4b, 0x07, 0x08], "application/zip"],
-  [[0x89, 0x50, 0x4e, 0x47], "image/png"],
-  [[0xff, 0xd8, 0xff], "image/jpeg"],
-];
-
-const sniffContentType = async (file: File): Promise<string | null> => {
-  const head = new Uint8Array(await file.slice(0, 4).arrayBuffer());
-  for (const [signature, contentType] of SIGNATURES) {
-    if (signature.every((byte, index) => head[index] === byte)) {
-      return contentType;
-    }
-  }
-  return null;
-};
-
 interface PresignedUpload {
   id: number;
   url: string;
@@ -55,55 +36,12 @@ interface PresignedUpload {
   expires_in: number;
 }
 
-const parseBody = (text: string): unknown => {
-  try {
-    return JSON.parse(text);
-  } catch {
-    return text;
-  }
-};
-
-// Uploads use XMLHttpRequest so they can report upload progress, which the
-// fetch-based generated client cannot do.
-const sendXhr = (
-  method: string,
-  url: string,
-  body: XMLHttpRequestBodyInit,
-  headers: Record<string, string>,
-  onUploadProgress?: (progressEvent: ProgressEvent) => void,
-): Promise<unknown> => {
-  return new Promise<unknown>((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
-    xhr.open(method, url);
-    for (const [name, value] of Object.entries(headers)) {
-      xhr.setRequestHeader(name, value);
-    }
-    if (onUploadProgress) {
-      xhr.upload.onprogress = onUploadProgress;
-    }
-    xhr.onload = () => {
-      if (xhr.status >= 200 && xhr.status < 300) {
-        resolve(parseBody(xhr.responseText));
-      } else {
-        reject({
-          status: xhr.status,
-          body: parseBody(xhr.responseText),
-        } satisfies UploadFailure);
-      }
-    };
-    xhr.onerror = () => reject(new Error("Network error during upload"));
-    xhr.send(body);
-  });
-};
-
-const authHeaders = (token: string | null): Record<string, string> =>
-  token ? { "X-Access-Token": `Bearer ${token}` } : {};
-
 const sendDirectUpload = (
   file: File,
   type: UploadType,
   token: string | null,
   onUploadProgress?: (progressEvent: ProgressEvent) => void,
+  signal?: AbortSignal,
 ): Promise<UploadedFile> => {
   const formData = new FormData();
   formData.append("content", file);
@@ -114,6 +52,7 @@ const sendDirectUpload = (
     formData,
     authHeaders(token),
     onUploadProgress,
+    signal,
   ) as Promise<UploadedFile>;
 };
 
@@ -121,12 +60,14 @@ const reserveUpload = async (
   file: File,
   type: UploadType,
   token: string | null,
+  signal?: AbortSignal,
 ): Promise<PresignedUpload | null> => {
   const contentType =
     (await sniffContentType(file)) || file.type || "application/octet-stream";
 
   const response = await fetch(`${API_URL}/uploads/presign/`, {
     method: "POST",
+    signal,
     headers: { "Content-Type": "application/json", ...authHeaders(token) },
     body: JSON.stringify({
       upload_type: type,
@@ -152,6 +93,7 @@ const sendPresignedUpload = async (
   reserved: PresignedUpload,
   token: string | null,
   onUploadProgress?: (progressEvent: ProgressEvent) => void,
+  signal?: AbortSignal,
 ): Promise<UploadedFile> => {
   await sendXhr(
     reserved.method,
@@ -159,10 +101,12 @@ const sendPresignedUpload = async (
     file,
     reserved.headers,
     onUploadProgress,
+    signal,
   );
 
   const response = await fetch(`${API_URL}/uploads/${reserved.id}/confirm/`, {
     method: "POST",
+    signal,
     headers: authHeaders(token),
   });
   if (!response.ok) {
@@ -179,18 +123,30 @@ const sendUpload = async (
   type: UploadType,
   token: string | null,
   onUploadProgress?: (progressEvent: ProgressEvent) => void,
+  signal?: AbortSignal,
 ): Promise<UploadedFile> => {
-  const reserved = await reserveUpload(file, type, token);
-  if (!reserved) {
-    return sendDirectUpload(file, type, token, onUploadProgress);
+  if (type === UploadType.LevelFile || file.size >= 5 * 1024 * 1024) {
+    const resumed = await sendResumableUpload(
+      file,
+      type,
+      token,
+      onUploadProgress,
+      signal,
+    );
+    if (resumed) return resumed;
   }
-  return sendPresignedUpload(file, reserved, token, onUploadProgress);
+  const reserved = await reserveUpload(file, type, token, signal);
+  if (!reserved) {
+    return sendDirectUpload(file, type, token, onUploadProgress, signal);
+  }
+  return sendPresignedUpload(file, reserved, token, onUploadProgress, signal);
 };
 
 const uploadFile = async (
   file: File,
   type: UploadType,
   onUploadProgress?: (progressEvent: ProgressEvent) => void,
+  signal?: AbortSignal,
 ): Promise<UploadedFile> => {
   try {
     return await sendUpload(
@@ -198,13 +154,14 @@ const uploadFile = async (
       type,
       AuthService.getAccessToken(),
       onUploadProgress,
+      signal,
     );
   } catch (failure) {
     // The XHR path bypasses authFetch, so refresh and retry once on a stale
     // access token, mirroring the fetch wrapper's behaviour.
     if (isUploadFailure(failure) && failure.status === 401) {
       const token = await AuthService.getNewAccessToken();
-      return sendUpload(file, type, token, onUploadProgress).catch(
+      return sendUpload(file, type, token, onUploadProgress, signal).catch(
         (retryFailure) => {
           throw isUploadFailure(retryFailure)
             ? retryFailure.body

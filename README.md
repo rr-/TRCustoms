@@ -91,6 +91,19 @@ lines of:
 Setting `USE_PRESIGNED_UPLOADS=0` turns this off: clients fall back to posting
 files to the backend, which needs no frontend deploy and no bucket changes.
 
+Level archives and files of at least 5 MiB use resumable uploads in 5 MiB
+chunks. With bucket storage, these go directly to an S3 multipart upload;
+with local storage, chunks are staged in `CACHE_DIR/upload_sessions`.
+The uploader retries interrupted chunks and provides Pause and Resume buttons.
+After refreshing or reopening the page, select the same unchanged file to
+continue from its last completed chunk. Session IDs are saved per account in
+browser storage; the browser still requires you to select the file again.
+
+Pending sessions expire after seven days without activity. The existing
+unreferenced-file cleanup task removes their staged files and aborts their
+bucket multipart uploads. Resumable uploads calculate checksums in Celery
+after completion, so the Celery worker must be running.
+
 ### Hiding levels
 
 Django admin's level form has an `Is deleted` checkbox. Selecting it hides the

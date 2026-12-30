@@ -10,6 +10,7 @@ from trcustoms.news.models import News
 from trcustoms.reviews.models import Review
 from trcustoms.uploads.consts import UploadType
 from trcustoms.uploads.models import UploadedFile
+from trcustoms.uploads.resumable import cleanup_expired
 from trcustoms.users.models import User
 from trcustoms.utils import check_model_references
 from trcustoms.walkthroughs.models import Walkthrough
@@ -52,7 +53,10 @@ def delete_if_unreferenced(uploaded_file: UploadedFile, dry_run: bool) -> None:
 
 @app.task
 def delete_unreferenced_files(dry_run: bool = False) -> None:
+    if not dry_run:
+        cleanup_expired()
     for uploaded_file in UploadedFile.objects.filter(
+        resume_session__isnull=True,
         level__isnull=True,
         levelfile__isnull=True,
         levelscreenshot__isnull=True,
@@ -65,6 +69,7 @@ def delete_unreferenced_files(dry_run: bool = False) -> None:
     links = set(collect_user_links())
 
     for uploaded_file in UploadedFile.objects.filter(
+        resume_session__isnull=True,
         created__lte=(timezone.now() - timedelta(hours=24)),
         upload_type=UploadType.ATTACHMENT,
         content__isnull=False,

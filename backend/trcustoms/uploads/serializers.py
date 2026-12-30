@@ -92,3 +92,21 @@ class UploadPresignResponseSerializer(serializers.Serializer):
     method = serializers.CharField()
     headers = serializers.DictField(child=serializers.CharField())
     expires_in = serializers.IntegerField()
+
+
+class UploadSessionRequestSerializer(UploadPresignRequestSerializer):
+    filename = serializers.CharField(max_length=255)
+
+
+class UploadSessionResponseSerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    offset = serializers.IntegerField()
+    size = serializers.IntegerField()
+    chunk_size = serializers.IntegerField()
+    url = serializers.CharField(allow_null=True)
+    headers = serializers.DictField(child=serializers.CharField())
+    uploaded_file = UploadedFileDetailsSerializer(allow_null=True)
+
+
+class UploadChunkOffsetSerializer(serializers.Serializer):
+    offset = serializers.IntegerField(min_value=0)

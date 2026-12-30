@@ -1,9 +1,12 @@
+from typing import Any, BinaryIO
+
+from django.db import transaction
 from drf_spectacular.utils import extend_schema, extend_schema_view
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import NotFound
 from rest_framework.generics import get_object_or_404
-from rest_framework.parsers import JSONParser, MultiPartParser
+from rest_framework.parsers import BaseParser, JSONParser, MultiPartParser
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -12,13 +15,16 @@ from trcustoms.common.serializers import EmptySerializer
 from trcustoms.levels.models import Level
 from trcustoms.mixins import PermissionsMixin
 from trcustoms.tasks.convert_images import RECOMMENDED_SIZE, convert_image
-from trcustoms.uploads import presign
+from trcustoms.uploads import presign, resumable
 from trcustoms.uploads.consts import UploadStatus, UploadType
-from trcustoms.uploads.models import UploadedFile
+from trcustoms.uploads.models import UploadedFile, UploadSession
 from trcustoms.uploads.serializers import (
+    UploadChunkOffsetSerializer,
     UploadedFileDetailsSerializer,
     UploadPresignRequestSerializer,
     UploadPresignResponseSerializer,
+    UploadSessionRequestSerializer,
+    UploadSessionResponseSerializer,
 )
 from trcustoms.utils import stream_file_field
 
@@ -61,6 +67,18 @@ def get_accessible_upload(request: Request, pk: int | str) -> UploadedFile:
     raise NotFound
 
 
+class UploadChunkParser(BaseParser):
+    media_type = "application/octet-stream"
+
+    def parse(
+        self,
+        stream: BinaryIO,
+        media_type: str | None = None,
+        parser_context: dict[str, Any] | None = None,
+    ) -> bytes:
+        return stream.read(resumable.CHUNK_SIZE + 1)
+
+
 @extend_schema_view(
     file=extend_schema(
         request=EmptySerializer,
@@ -94,6 +112,84 @@ class UploadViewSet(PermissionsMixin, viewsets.GenericViewSet):
             UploadedFileDetailsSerializer(uploaded_file).data,
             status.HTTP_200_OK,
         )
+
+    @extend_schema(
+        request=UploadSessionRequestSerializer,
+        responses=UploadSessionResponseSerializer,
+    )
+    @action(detail=False, methods=["post"])
+    def resumable(self, request: Request) -> Response:
+        serializer = UploadSessionRequestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        session = resumable.reserve(
+            user=request.user, **serializer.validated_data
+        )
+        return Response(
+            UploadSessionResponseSerializer(resumable.progress(session)).data
+        )
+
+    @extend_schema(responses=UploadSessionResponseSerializer)
+    @action(detail=True, methods=["get"])
+    def resume(self, request: Request, pk: int | str) -> Response:
+        with transaction.atomic():
+            session = get_object_or_404(
+                UploadSession.objects.select_for_update().select_related(
+                    "uploaded_file"
+                ),
+                uploaded_file_id=pk,
+                uploaded_file__uploader=request.user,
+            )
+            if session.uploaded_file.status == UploadStatus.COMPLETE:
+                get_accessible_upload(request, pk)
+            return Response(
+                UploadSessionResponseSerializer(
+                    resumable.progress(session)
+                ).data
+            )
+
+    @extend_schema(
+        parameters=[UploadChunkOffsetSerializer],
+        request={
+            "application/octet-stream": {"type": "string", "format": "binary"}
+        },
+        responses=EmptySerializer,
+    )
+    @action(detail=True, methods=["put"], parser_classes=[UploadChunkParser])
+    def chunk(self, request: Request, pk: int | str) -> Response:
+        serializer = UploadChunkOffsetSerializer(data=request.query_params)
+        serializer.is_valid(raise_exception=True)
+        data = request.data
+        with transaction.atomic():
+            session = get_object_or_404(
+                UploadSession.objects.select_for_update().select_related(
+                    "uploaded_file"
+                ),
+                uploaded_file_id=pk,
+                uploaded_file__uploader=request.user,
+            )
+            resumable.append_chunk(
+                session, serializer.validated_data["offset"], data
+            )
+        return Response({})
+
+    @extend_schema(
+        request=EmptySerializer, responses=UploadedFileDetailsSerializer
+    )
+    @action(detail=True, methods=["post"])
+    def complete(self, request: Request, pk: int | str) -> Response:
+        with transaction.atomic():
+            session = get_object_or_404(
+                UploadSession.objects.select_for_update().select_related(
+                    "uploaded_file"
+                ),
+                uploaded_file_id=pk,
+                uploaded_file__uploader=request.user,
+            )
+            if session.uploaded_file.status == UploadStatus.COMPLETE:
+                get_accessible_upload(request, pk)
+            uploaded = resumable.complete(session)
+        schedule_image_conversion_if_needed(uploaded)
+        return Response(UploadedFileDetailsSerializer(uploaded).data)
 
     @extend_schema(
         request=UploadPresignRequestSerializer,

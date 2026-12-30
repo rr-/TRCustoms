@@ -12,7 +12,9 @@ interface FilePickerPreviewProps {
 }
 
 const FilePickerPreview = ({ uploadedFile }: FilePickerPreviewProps) => {
-  return <>{`${uploadedFile.md5sum} (${formatFileSize(uploadedFile.size)})`}</>;
+  return (
+    <>{`${uploadedFile.md5sum ?? "Uploaded file"} (${formatFileSize(uploadedFile.size)})`}</>
+  );
 };
 
 interface FilePickerPreviewWrapperProps {

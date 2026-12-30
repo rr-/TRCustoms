@@ -10,8 +10,9 @@ from trcustoms.utils import check_model_references
 
 @app.task
 def merge_duplicate_files() -> None:
+    files = UploadedFile.objects.filter(resume_session__isnull=True)
     for result in (
-        UploadedFile.objects.exclude(upload_type=UploadType.ATTACHMENT)
+        files.exclude(upload_type=UploadType.ATTACHMENT)
         .values("md5sum", "upload_type")
         .annotate(dupe_count=Count("md5sum"))
         .filter(dupe_count__gt=1)
@@ -24,12 +25,10 @@ def merge_duplicate_files() -> None:
             f"{md5sum}: merging {dupe_count} dupes of type {upload_type}"
         )
 
-        chosen = UploadedFile.objects.filter(
-            md5sum=md5sum, upload_type=upload_type
-        ).first()
-        rest = UploadedFile.objects.filter(
-            md5sum=md5sum, upload_type=upload_type
-        ).exclude(pk=chosen.pk)
+        chosen = files.filter(md5sum=md5sum, upload_type=upload_type).first()
+        rest = files.filter(md5sum=md5sum, upload_type=upload_type).exclude(
+            pk=chosen.pk
+        )
 
         Level.all_objects.filter(cover__in=rest).update(cover=chosen)
         LevelFile.objects.filter(file__in=rest).update(file=chosen)

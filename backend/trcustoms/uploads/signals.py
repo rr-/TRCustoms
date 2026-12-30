@@ -1,11 +1,13 @@
 import hashlib
+from typing import Any
 
 from django.db.models.signals import post_delete, pre_save
 from django.dispatch import receiver
 
 from trcustoms.uploads.consts import UploadStatus
-from trcustoms.uploads.models import UploadedFile
+from trcustoms.uploads.models import UploadedFile, UploadSession
 from trcustoms.uploads.presign import delete_object
+from trcustoms.uploads.resumable import discard
 
 
 def needs_recompute(instance: UploadedFile) -> bool:
@@ -56,3 +58,10 @@ def delete_pending_upload_object(sender, instance, **kwargs):
         return
 
     delete_object(instance.pending_key)
+
+
+@receiver(post_delete, sender=UploadSession)
+def discard_upload_session(
+    sender: type[UploadSession], instance: UploadSession, **kwargs: Any
+) -> None:
+    discard(instance)

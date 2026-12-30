@@ -1856,6 +1856,50 @@ paths:
               schema:
                 $ref: '#/components/schemas/UploadedFileDetails'
           description: ''
+  /api/uploads/{id}/chunk/:
+    put:
+      operationId: uploads_chunk_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+        required: true
+      - in: query
+        name: offset
+        schema:
+          type: integer
+          minimum: 0
+        required: true
+      tags:
+      - uploads
+      requestBody:
+        content:
+          application/octet-stream:
+            schema:
+              type: string
+              format: binary
+      responses:
+        '200':
+          description: No response body
+  /api/uploads/{id}/complete/:
+    post:
+      operationId: uploads_complete_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+        required: true
+      tags:
+      - uploads
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UploadedFileDetails'
+          description: ''
   /api/uploads/{id}/confirm/:
     post:
       operationId: uploads_confirm_create
@@ -1891,6 +1935,24 @@ paths:
       responses:
         '200':
           description: No response body
+  /api/uploads/{id}/resume/:
+    get:
+      operationId: uploads_resume_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+        required: true
+      tags:
+      - uploads
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UploadSessionResponse'
+          description: ''
   /api/uploads/presign/:
     post:
       operationId: uploads_presign_create
@@ -1920,6 +1982,27 @@ paths:
           description: ''
         '409':
           description: No response body
+  /api/uploads/resumable/:
+    post:
+      operationId: uploads_resumable_create
+      tags:
+      - uploads
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/UploadSessionRequest'
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UploadSessionRequest'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UploadSessionResponse'
+          description: ''
   /api/users/:
     get:
       operationId: users_list
@@ -5765,6 +5848,56 @@ components:
       - id
       - method
       - url
+    UploadSessionRequest:
+      type: object
+      description: Input for reserving a key and handing the client a presigned PUT.
+      properties:
+        upload_type:
+          $ref: '#/components/schemas/UploadTypeEnum'
+        content_type:
+          type: string
+          maxLength: 255
+        size:
+          type: integer
+          minimum: 1
+        filename:
+          type: string
+          maxLength: 255
+      required:
+      - content_type
+      - filename
+      - size
+      - upload_type
+    UploadSessionResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+        offset:
+          type: integer
+        size:
+          type: integer
+        chunk_size:
+          type: integer
+        url:
+          type: string
+          nullable: true
+        headers:
+          type: object
+          additionalProperties:
+            type: string
+        uploaded_file:
+          allOf:
+          - $ref: '#/components/schemas/UploadedFileDetails'
+          nullable: true
+      required:
+      - chunk_size
+      - headers
+      - id
+      - offset
+      - size
+      - uploaded_file
+      - url
     UploadTypeEnum:
       enum:
       - up
@@ -5799,8 +5932,9 @@ components:
           readOnly: true
         size:
           type: integer
-          maximum: 2147483647
-          minimum: -2147483648
+          maximum: 9223372036854775807
+          minimum: -9223372036854775808
+          format: int64
           readOnly: true
         md5sum:
           type: string
@@ -5830,8 +5964,9 @@ components:
           readOnly: true
         size:
           type: integer
-          maximum: 2147483647
-          minimum: -2147483648
+          maximum: 9223372036854775807
+          minimum: -9223372036854775808
+          format: int64
           readOnly: true
         md5sum:
           type: string

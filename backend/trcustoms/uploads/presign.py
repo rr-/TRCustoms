@@ -145,7 +145,9 @@ def delete_object(key: str) -> None:
         pass
 
 
-def confirm(uploaded_file: UploadedFile) -> UploadedFile:
+def confirm(
+    uploaded_file: UploadedFile, *, defer_checksum: bool = False
+) -> UploadedFile:
     """Validate an uploaded object and attach it to its row.
 
     Rejected uploads are removed from the bucket and the reservation row is
@@ -189,7 +191,11 @@ def confirm(uploaded_file: UploadedFile) -> UploadedFile:
         raise
 
     etag = head.get("ETag", "").strip('"')
-    md5sum = etag if MD5_ETAG_RE.match(etag) else _compute_md5(client, key)
+    md5sum = (
+        etag
+        if MD5_ETAG_RE.match(etag)
+        else None if defer_checksum else _compute_md5(client, key)
+    )
 
     uploaded_file.content.name = key.removeprefix(
         f"{settings.AWS_MEDIA_LOCATION}/"
