@@ -1,4 +1,4 @@
-from django.db import models
+from django.db import models, transaction
 from django.db.models import (
     Exists,
     F,
@@ -213,6 +213,7 @@ class Level(UserContentDatesInfo, DatesInfo):
 
     is_pending_approval = models.BooleanField(default=True)
     is_approved = models.BooleanField(default=False)
+    has_been_approved = models.BooleanField(default=False, editable=False)
     rejection_reason = models.CharField(max_length=500, null=True, blank=True)
     has_creative_ai = models.BooleanField(default=False)
     release_date = models.DateField(default=timezone.localdate, db_index=True)
@@ -249,6 +250,29 @@ class Level(UserContentDatesInfo, DatesInfo):
     @property
     def is_public(self) -> bool:
         return self.is_approved and self.is_released
+
+    def add_file(self, file: UploadedFile) -> None:
+        with transaction.atomic():
+            level = Level.objects.select_for_update().get(pk=self.pk)
+            if level.last_file and level.last_file.file_id == file.pk:
+                return
+            if not level.has_been_approved and not level.is_approved:
+                first = level.files.order_by("version").first()
+                if first:
+                    # Collapse old pre-approval revisions as well as replacing
+                    # the current draft. Keep version 1's download URL stable.
+                    level.files.exclude(pk=first.pk).delete()
+                    first.file = file
+                    first.version = 1
+                    first.is_active = True
+                    first.save()
+                else:
+                    LevelFile.objects.create(level=level, file=file)
+            else:
+                LevelFile.objects.create(level=level, file=file)
+        self.refresh_from_db(
+            fields=["last_file", "download_count", "last_user_content_updated"]
+        )
 
     def update_rating_count(self, save: bool = True) -> None:
         rating_count = self.ratings.count()

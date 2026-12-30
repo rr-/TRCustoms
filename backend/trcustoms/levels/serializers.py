@@ -441,10 +441,8 @@ class LevelDetailsSerializer(LevelListingSerializer):
                     level=level, position=i, defaults=dict(file=screenshot)
                 )
 
-        if file is not None and (
-            not level.last_file or file != level.last_file.file
-        ):
-            LevelFile.objects.create(level=level, file=file)
+        if file is not None:
+            level.add_file(file)
 
         return level
 

@@ -1,3 +1,5 @@
+from typing import Any
+
 from django.db.models.signals import (
     m2m_changed,
     post_delete,
@@ -9,6 +11,15 @@ from django.dispatch import receiver
 
 from trcustoms.levels.models import Level, LevelFile
 from trcustoms.users.models import User
+
+
+@receiver(post_save, sender=Level)
+def remember_level_approval(
+    sender: type[Level], instance: Level, **kwargs: Any
+) -> None:
+    if instance.is_approved and not instance.has_been_approved:
+        instance.has_been_approved = True
+        sender.objects.filter(pk=instance.pk).update(has_been_approved=True)
 
 
 @receiver(pre_save, sender=LevelFile)
