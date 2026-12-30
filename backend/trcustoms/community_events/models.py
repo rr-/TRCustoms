@@ -16,6 +16,7 @@ class EventQuerySet(models.QuerySet):
             level_count=Count(
                 "levels",
                 filter=Q(
+                    levels__is_deleted=False,
                     levels__is_approved=True,
                     levels__release_date__lte=timezone.localdate(),
                 ),

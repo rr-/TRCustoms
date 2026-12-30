@@ -49,16 +49,20 @@ class ReviewViewSet(
     mixins.DestroyModelMixin,
     viewsets.GenericViewSet,
 ):
-    queryset = Review.objects.annotate(
-        score=ExpressionWrapper(
-            F("upvote_count") - F("downvote_count"),
-            output_field=IntegerField(),
+    queryset = (
+        Review.objects.filter(level__is_deleted=False)
+        .annotate(
+            score=ExpressionWrapper(
+                F("upvote_count") - F("downvote_count"),
+                output_field=IntegerField(),
+            )
         )
-    ).prefetch_related(
-        "author",
-        "author__picture",
-        "level",
-        "level__cover",
+        .prefetch_related(
+            "author",
+            "author__picture",
+            "level",
+            "level__cover",
+        )
     )
 
     search_fields = [

@@ -141,6 +141,7 @@ class User(AbstractUser):
 
     def update_rated_level_count(self, save: bool = True) -> None:
         self.rated_level_count = self.rated_levels.filter(
+            level__is_deleted=False,
             level__is_approved=True,
             level__release_date__lte=timezone.localdate(),
         ).count()
@@ -149,6 +150,7 @@ class User(AbstractUser):
 
     def update_reviewed_level_count(self, save: bool = True) -> None:
         self.reviewed_level_count = self.reviewed_levels.filter(
+            level__is_deleted=False,
             level__is_approved=True,
             level__release_date__lte=timezone.localdate(),
             is_hidden=False,
@@ -157,7 +159,11 @@ class User(AbstractUser):
             self.save(update_fields=["reviewed_level_count"])
 
     def update_played_level_count(self, save: bool = True) -> None:
-        self.played_level_count = self.playlist_items.played().count()
+        self.played_level_count = (
+            self.playlist_items.played()
+            .filter(level__is_deleted=False)
+            .count()
+        )
         if save:
             self.save(update_fields=["played_level_count"])
 
@@ -176,11 +182,11 @@ class User(AbstractUser):
 
     def update_authored_walkthrough_count(self, save: bool = True) -> None:
         self.authored_walkthrough_count_all = (
-            self.authored_walkthroughs.count()
+            self.authored_walkthroughs.filter(level__is_deleted=False).count()
         )
         self.authored_walkthrough_count_approved = (
             self.authored_walkthroughs.filter(
-                status=WalkthroughStatus.APPROVED
+                level__is_deleted=False, status=WalkthroughStatus.APPROVED
             ).count()
         )
         if save:

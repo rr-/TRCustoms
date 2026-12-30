@@ -2,7 +2,7 @@ import random
 from pathlib import Path
 
 from django.conf import settings
-from django.http import HttpResponseRedirect
+from django.http import Http404, HttpResponseRedirect
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema, extend_schema_view
 from rest_framework import mixins, status, viewsets
@@ -205,7 +205,7 @@ class LevelViewSet(
 
 class LevelFileViewSet(viewsets.GenericViewSet):
     permission_classes = [AllowAny]
-    queryset = LevelFile.objects.all()
+    queryset = LevelFile.objects.filter(level__is_deleted=False)
     lookup_value_regex = r"\d+"
     serializer_class = EmptySerializer
     pagination_class = None
@@ -214,6 +214,8 @@ class LevelFileViewSet(viewsets.GenericViewSet):
     @action(detail=True)
     def download(self, request, pk: int) -> Response:
         file = LevelFile.objects.filter(pk=pk).select_related("level").first()
+        if file is not None and file.level.is_deleted:
+            raise Http404
         if (
             file is None
             or not file.file

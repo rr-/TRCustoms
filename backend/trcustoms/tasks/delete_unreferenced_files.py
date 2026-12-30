@@ -27,7 +27,7 @@ def collect_user_links() -> Iterable[str]:
         yield from collect_links(news["text"])
     for user in User.objects.values("bio"):
         yield from collect_links(user["bio"])
-    for level in Level.objects.values("description"):
+    for level in Level.all_objects.values("description"):
         yield from collect_links(level["description"])
     for review in Review.objects.values("text"):
         yield from collect_links(review["text"])

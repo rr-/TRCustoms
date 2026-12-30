@@ -119,8 +119,12 @@ def get_config_data():
         ),
         stats=dict(
             total_levels=Level.objects.public().count(),
-            total_ratings=Rating.objects.all().count(),
-            total_reviews=Review.objects.all().count(),
+            total_ratings=Rating.objects.filter(
+                level__is_deleted=False
+            ).count(),
+            total_reviews=Review.objects.filter(
+                level__is_deleted=False
+            ).count(),
             total_walkthroughs=Walkthrough.objects.filter(
                 status=WalkthroughStatus.APPROVED,
                 level__in=Level.objects.public(),

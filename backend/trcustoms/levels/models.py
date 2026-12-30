@@ -64,20 +64,23 @@ class LevelDifficulty(DatesInfo):
 class LevelQuerySet(models.QuerySet):
     def public(self) -> models.QuerySet:
         return self.filter(
-            is_approved=True, release_date__lte=timezone.localdate()
+            is_deleted=False,
+            is_approved=True,
+            release_date__lte=timezone.localdate(),
         )
 
     def visible_to(self, user: User | None) -> models.QuerySet:
+        visible = self.filter(is_deleted=False)
         if user is None or user.is_anonymous:
-            return self.public()
+            return visible.public()
         if has_permission(user, UserPermission.VIEW_PENDING_LEVELS):
-            return self
+            return visible
         is_author = Exists(
             Level.authors.through.objects.filter(
                 level_id=OuterRef("pk"), user_id=user.pk
             )
         )
-        return self.filter(
+        return visible.filter(
             Q(is_approved=True, release_date__lte=timezone.localdate())
             | is_author
         )
@@ -175,6 +178,11 @@ class LevelQuerySet(models.QuerySet):
         return self.exclude(walkthroughs__status=WalkthroughStatus.APPROVED)
 
 
+class LevelManager(models.Manager.from_queryset(LevelQuerySet)):
+    def get_queryset(self) -> LevelQuerySet:
+        return super().get_queryset().filter(is_deleted=False)
+
+
 @registry.register_model(
     name_getter=lambda instance: instance.name,
     url_getter=lambda object_id: f"/levels/{object_id}",
@@ -184,7 +192,8 @@ class LevelQuerySet(models.QuerySet):
     or obj.authors.filter(id=user.id).exists()
 )
 class Level(UserContentDatesInfo, DatesInfo):
-    objects = LevelQuerySet.as_manager()
+    objects = LevelManager()
+    all_objects = LevelQuerySet.as_manager()
     name = models.CharField(max_length=100)
     description = models.TextField(max_length=5000, null=True, blank=True)
     genres = models.ManyToManyField(Genre)
@@ -214,6 +223,12 @@ class Level(UserContentDatesInfo, DatesInfo):
     is_pending_approval = models.BooleanField(default=True)
     is_approved = models.BooleanField(default=False)
     has_been_approved = models.BooleanField(default=False, editable=False)
+    is_deleted = models.BooleanField(
+        default=False,
+        help_text=(
+            "Hide this level and all related content outside Django admin."
+        ),
+    )
     rejection_reason = models.CharField(max_length=500, null=True, blank=True)
     has_creative_ai = models.BooleanField(default=False)
     release_date = models.DateField(default=timezone.localdate, db_index=True)
@@ -237,6 +252,8 @@ class Level(UserContentDatesInfo, DatesInfo):
     )
 
     class Meta:
+        base_manager_name = "all_objects"
+        default_manager_name = "objects"
         ordering = ["-created"]
         default_permissions = []
 
@@ -249,7 +266,7 @@ class Level(UserContentDatesInfo, DatesInfo):
 
     @property
     def is_public(self) -> bool:
-        return self.is_approved and self.is_released
+        return not self.is_deleted and self.is_approved and self.is_released
 
     def add_file(self, file: UploadedFile) -> None:
         with transaction.atomic():

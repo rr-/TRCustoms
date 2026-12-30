@@ -19,7 +19,9 @@ def remember_level_approval(
 ) -> None:
     if instance.is_approved and not instance.has_been_approved:
         instance.has_been_approved = True
-        sender.objects.filter(pk=instance.pk).update(has_been_approved=True)
+        sender.all_objects.filter(pk=instance.pk).update(
+            has_been_approved=True
+        )
 
 
 @receiver(pre_save, sender=LevelFile)

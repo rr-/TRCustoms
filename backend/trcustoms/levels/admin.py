@@ -2,8 +2,11 @@ from django import forms
 from django.conf import settings
 from django.contrib import admin
 from django.core.exceptions import ValidationError
+from django.db.models import QuerySet
+from django.http import HttpRequest
 
 from trcustoms.audit_logs.mixins import AuditLogAdminMixin
+from trcustoms.config.views import clear_config_cache
 from trcustoms.levels.models import (
     FeaturedLevel,
     Level,
@@ -13,6 +16,7 @@ from trcustoms.levels.models import (
     LevelFile,
     LevelScreenshot,
 )
+from trcustoms.users.models import User
 
 
 @admin.register(LevelDifficulty)
@@ -82,10 +86,12 @@ class LevelAdmin(AuditLogAdminMixin, admin.ModelAdmin):
         "download_count",
         "rating_class",
         "is_approved",
+        "is_deleted",
         "created",
         "last_updated",
     ]
     list_filter = [
+        "is_deleted",
         "rating_class",
         "genres",
         "tags",
@@ -99,6 +105,37 @@ class LevelAdmin(AuditLogAdminMixin, admin.ModelAdmin):
     raw_id_fields = ["uploader", "authors", "cover"]
     form = LevelForm
     inlines = [LevelExternalLinkInline]
+
+    def get_queryset(self, request: HttpRequest) -> QuerySet[Level]:
+        return Level.all_objects.order_by(*self.get_ordering(request))
+
+    def save_model(
+        self,
+        request: HttpRequest,
+        obj: Level,
+        form: LevelForm | None,
+        change: bool,
+    ) -> None:
+        previous = (
+            Level.all_objects.filter(pk=obj.pk)
+            .values_list("is_deleted", flat=True)
+            .first()
+        )
+        super().save_model(request, obj, form, change)
+        if previous is not None and previous != obj.is_deleted:
+            user_ids = set(obj.authors.values_list("pk", flat=True))
+            for relation in (obj.ratings, obj.reviews, obj.walkthroughs):
+                user_ids.update(relation.values_list("author_id", flat=True))
+            user_ids.update(
+                obj.playlist_items.values_list("user_id", flat=True)
+            )
+            for user in User.objects.filter(pk__in=user_ids):
+                user.update_authored_level_count()
+                user.update_rated_level_count()
+                user.update_reviewed_level_count()
+                user.update_authored_walkthrough_count()
+                user.update_played_level_count()
+            clear_config_cache()
 
 
 @admin.register(LevelScreenshot)

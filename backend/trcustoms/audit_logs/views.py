@@ -1,15 +1,20 @@
 from collections.abc import Iterable
 
-from django.db.models import Q
+from django.db.models import CharField, Q
+from django.db.models.functions import Cast
 from rest_framework import mixins, viewsets
 from rest_framework.exceptions import ValidationError
 
 from trcustoms.audit_logs.models import AuditLog
 from trcustoms.audit_logs.serializers import AuditLogListingSerializer
+from trcustoms.levels.models import Level
 from trcustoms.mixins import PermissionsMixin
 from trcustoms.permissions import AllowNone, HasPermission
+from trcustoms.ratings.models import Rating
+from trcustoms.reviews.models import Review
 from trcustoms.users.models import UserPermission
 from trcustoms.utils import parse_bool, parse_int
+from trcustoms.walkthroughs.models import Walkthrough
 
 
 def split_terms(search: str) -> Iterable[str]:
@@ -97,6 +102,20 @@ class AuditLogViewSet(
 
     def get_queryset(self):
         qs = super().get_queryset()
+        for model in (Level, Rating, Review, Walkthrough):
+            hidden = (
+                Level.all_objects.filter(is_deleted=True)
+                if model is Level
+                else model.objects.filter(level__is_deleted=True)
+            )
+            hidden_ids = hidden.annotate(
+                audit_id=Cast("pk", CharField())
+            ).values("audit_id")
+            qs = qs.exclude(
+                object_type__app_label=model._meta.app_label,
+                object_type__model=model._meta.model_name,
+                object_id__in=hidden_ids,
+            )
 
         qs = filter_queryset_search(
             qs, self.request.query_params.get("search")

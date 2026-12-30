@@ -5,6 +5,7 @@ from rest_framework.exceptions import NotFound
 from rest_framework.generics import get_object_or_404
 from rest_framework.parsers import JSONParser, MultiPartParser
 from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.request import Request
 from rest_framework.response import Response
 
 from trcustoms.common.serializers import EmptySerializer
@@ -35,13 +36,20 @@ def schedule_image_conversion_if_needed(uploaded_file: UploadedFile) -> None:
     convert_image.apply_async((uploaded_file.id,), countdown=30)
 
 
-def get_accessible_upload(request, pk) -> UploadedFile:
+def get_accessible_upload(request: Request, pk: int | str) -> UploadedFile:
     uploaded_file = get_object_or_404(
         UploadedFile, pk=pk, status=UploadStatus.COMPLETE
     )
     if uploaded_file.upload_type != UploadType.LEVEL_FILE:
         return uploaded_file
     user = request.user
+    if (
+        Level.all_objects.filter(
+            is_deleted=True, files__file=uploaded_file
+        ).exists()
+        and not Level.objects.filter(files__file=uploaded_file).exists()
+    ):
+        raise NotFound
     if user.is_authenticated and uploaded_file.uploader_id == user.pk:
         return uploaded_file
     if (

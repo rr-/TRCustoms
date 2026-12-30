@@ -31,7 +31,7 @@ def merge_duplicate_files() -> None:
             md5sum=md5sum, upload_type=upload_type
         ).exclude(pk=chosen.pk)
 
-        Level.objects.filter(cover__in=rest).update(cover=chosen)
+        Level.all_objects.filter(cover__in=rest).update(cover=chosen)
         LevelFile.objects.filter(file__in=rest).update(file=chosen)
         LevelScreenshot.objects.filter(file__in=rest).update(file=chosen)
         User.objects.filter(picture__in=rest).update(picture=chosen)

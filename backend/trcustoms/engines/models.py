@@ -13,6 +13,7 @@ class EngineManager(models.Manager):
             level_count=Count(
                 "level",
                 filter=Q(
+                    level__is_deleted=False,
                     level__is_approved=True,
                     level__release_date__lte=timezone.localdate(),
                 ),

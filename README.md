@@ -91,6 +91,13 @@ lines of:
 Setting `USE_PRESIGNED_UPLOADS=0` turns this off: clients fall back to posting
 files to the backend, which needs no frontend deploy and no bucket changes.
 
+### Hiding levels
+
+Django admin's level form has an `Is deleted` checkbox. Selecting it hides the
+level, downloads, reviews, ratings, walkthroughs and playlist entries from the
+site, including moderator-facing APIs. Django admin retains the records;
+clearing the checkbox restores them. Attached files are kept during cleanup.
+
 ## Development guidelines
 
 This project also uses [pre-commit](https://pre-commit.com/). Before making
