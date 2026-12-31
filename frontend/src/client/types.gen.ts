@@ -2559,10 +2559,7 @@ export type MessagesThreadsMessagesListData = {
          * A search term.
          */
         search?: string;
-        /**
-         * Which field to use when ordering the results.
-         */
-        sort?: string;
+        sort?: '-created' | 'created';
     };
     url: '/api/messages/threads/{id}/messages/';
 };

@@ -109,6 +109,10 @@ const ThreadPage = lazyPage(
   () => import("src/components/pages/ThreadPage"),
   "ThreadPage",
 );
+const ThreadReplyPage = lazyPage(
+  () => import("src/components/pages/ThreadReplyPage"),
+  "ThreadReplyPage",
+);
 const MessageSendPage = lazyPage(
   () => import("src/components/pages/MessageSendPage"),
   "MessageSendPage",
@@ -302,6 +306,14 @@ const AppRoutes = () => {
           element={
             <FeaturePageGuard feature="messages">
               <ThreadPage />
+            </FeaturePageGuard>
+          }
+        />
+        <Route
+          path="/messages/threads/:threadId/reply"
+          element={
+            <FeaturePageGuard feature="messages">
+              <ThreadReplyPage />
             </FeaturePageGuard>
           }
         />

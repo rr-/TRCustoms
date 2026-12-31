@@ -5,7 +5,9 @@ import { useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useParams } from "react-router-dom";
 import { useSearchParams } from "react-router-dom";
-import { PagedDataList } from "src/components/common/DataList";
+import { Button, ButtonVariant } from "src/components/common/Button";
+import { DataList } from "src/components/common/DataList";
+import { Dropdown } from "src/components/common/Dropdown";
 import { InfoMessage } from "src/components/common/InfoMessage";
 import { InfoMessageType } from "src/components/common/InfoMessage";
 import { Link } from "src/components/common/Link";
@@ -15,7 +17,7 @@ import { MessagesSidebar } from "src/components/common/MessagesSidebar";
 import { defaultThreadSearchQuery } from "src/components/common/MessagesSidebar";
 import { threadSearchUrl } from "src/components/common/MessagesSidebar";
 import { SectionHeader } from "src/components/common/Section";
-import { MessageReplyForm } from "src/components/forms/MessageReplyForm";
+import { IconReply } from "src/components/icons";
 import { SidebarLayout } from "src/components/layouts/SidebarLayout";
 import { UserLink } from "src/components/links/UserLink";
 import { ResponseErrorPage } from "src/components/pages/ErrorPage";
@@ -32,9 +34,20 @@ const ThreadPage = () => {
   const [searchParams] = useSearchParams();
   const messagesQuery: ThreadMessagesSearchQuery = {
     threadId: +threadId,
-    page: +(searchParams.get("page") ?? "") || null,
+    page: +(searchParams.get("page") ?? "") || 1,
+    sort: searchParams.get("sort") === "created" ? "created" : "-created",
   };
   const navigate = useNavigate();
+  const setMessagesQuery = (query: ThreadMessagesSearchQuery) => {
+    const params = new URLSearchParams();
+    if (query.sort === "created") params.set("sort", query.sort);
+    if (typeof query.page === "number" && query.page > 1)
+      params.set("page", String(query.page));
+    navigate({
+      pathname: `/messages/threads/${threadId}`,
+      search: params.toString(),
+    });
+  };
   const queryClient = useQueryClient();
   const { fetchUser } = useUser();
 
@@ -108,32 +121,44 @@ const ThreadPage = () => {
         </span>
       </SectionHeader>
 
-      <PagedDataList
+      <div className={styles.toolbar}>
+        {thread.can_reply ? (
+          <Button
+            variant={ButtonVariant.Important}
+            to={`/messages/threads/${thread.id}/reply`}
+            icon={<IconReply />}
+          >
+            Reply
+          </Button>
+        ) : (
+          <InfoMessage type={InfoMessageType.Info}>
+            You can no longer reply to this conversation.
+          </InfoMessage>
+        )}
+        <label className={styles.sortControl}>
+          <span>Sort:</span>
+          <Dropdown
+            value={messagesQuery.sort || "-created"}
+            onChange={(sort) =>
+              setMessagesQuery({ ...messagesQuery, sort, page: 1 })
+            }
+            options={[
+              { value: "-created", label: "Latest" },
+              { value: "created", label: "Oldest" },
+            ]}
+          />
+        </label>
+      </div>
+
+      <DataList
         queryKey={[...queryKeys.messages.thread(threadId), "messages"]}
         searchQuery={messagesQuery}
         searchFunc={MessageService.getThreadMessages}
-        onSearchQueryChange={(query) =>
-          navigate(
-            typeof query.page === "number"
-              ? `/messages/threads/${thread.id}?page=${query.page}`
-              : `/messages/threads/${thread.id}`,
-          )
-        }
+        onSearchQueryChange={setMessagesQuery}
         itemKey={(message) => `${message.id}`}
         itemView={(message) => <MessageCard message={message} />}
         pageView={(children) => <div>{children}</div>}
       />
-
-      {thread.can_reply ? (
-        <MessageReplyForm
-          thread={thread}
-          onSubmit={() => navigate(`/messages/threads/${thread.id}`)}
-        />
-      ) : (
-        <InfoMessage type={InfoMessageType.Info}>
-          You can no longer reply to this conversation.
-        </InfoMessage>
-      )}
     </SidebarLayout>
   );
 };

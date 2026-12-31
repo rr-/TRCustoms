@@ -106,9 +106,9 @@ def test_messaging_a_contact_again_reuses_the_conversation() -> None:
     assert resp.status_code == status.HTTP_201_CREATED, resp.content
     assert resp.json()["id"] == thread_id
     assert thread_texts(alice_client, thread_id) == [
-        "first",
-        "second",
         "third",
+        "second",
+        "first",
     ]
     assert Thread.objects.count() == 1
     quota = alice_client.get("/api/messages/quota/").json()
@@ -220,7 +220,7 @@ def test_reply_and_conversation_list() -> None:
     assert listed["has_unread"] is True
 
     details = alice_client.get(f"/api/messages/threads/{thread_id}/").json()
-    assert thread_texts(alice_client, thread_id) == ["first", "second"]
+    assert thread_texts(alice_client, thread_id) == ["second", "first"]
     assert details["other_user"]["id"] == bob.id
     assert details["can_reply"] is True
     assert list_threads(alice_client)[0]["has_unread"] is False
@@ -228,7 +228,7 @@ def test_reply_and_conversation_list() -> None:
 
 
 @pytest.mark.django_db
-def test_conversation_opens_on_the_latest_page() -> None:
+def test_conversation_starts_with_newest_messages_and_pages_back() -> None:
     alice = UserFactory(username="alice")
     alice_client = client_for(alice)
     thread_id = start(alice_client, UserFactory(username="bob"), "0").json()[
@@ -237,16 +237,25 @@ def test_conversation_opens_on_the_latest_page() -> None:
     for i in range(1, 25):
         reply(alice_client, thread_id, str(i))
 
-    resp = alice_client.get(f"/api/messages/threads/{thread_id}/messages/")
-
-    assert resp.json()["current_page"] == 2
-    assert resp.json()["last_page"] == 2
+    response = alice_client.get(f"/api/messages/threads/{thread_id}/messages/")
+    assert response.json()["current_page"] == 1
+    assert response.json()["last_page"] == 2
     assert thread_texts(alice_client, thread_id) == [
-        str(i) for i in range(20, 25)
+        str(i) for i in range(24, 4, -1)
     ]
-    assert thread_texts(alice_client, thread_id, page=1) == [
+    assert thread_texts(alice_client, thread_id, page=2) == [
+        str(i) for i in range(4, -1, -1)
+    ]
+    assert thread_texts(alice_client, thread_id, sort="created") == [
         str(i) for i in range(20)
     ]
+    assert thread_texts(alice_client, thread_id, sort="created", page=2) == [
+        str(i) for i in range(20, 25)
+    ]
+    invalid = alice_client.get(
+        f"/api/messages/threads/{thread_id}/messages/", {"sort": "sender"}
+    )
+    assert invalid.status_code == 400
 
 
 @pytest.mark.django_db
@@ -544,3 +553,20 @@ def test_conversation_list_flags_own_last_message() -> None:
 
     assert list_threads(bob_client)[0]["last_message_is_own"] is True
     assert list_threads(alice_client)[0]["last_message_is_own"] is False
+
+
+@pytest.mark.django_db
+def test_message_sorting_breaks_timestamp_ties_by_id() -> None:
+    alice = UserFactory()
+    client = client_for(alice)
+    thread_id = start(client, UserFactory(username="bob"), "first").json()[
+        "id"
+    ]
+    reply(client, thread_id, "second")
+    timestamp = Message.objects.filter(thread_id=thread_id).first().created
+    Message.objects.filter(thread_id=thread_id).update(created=timestamp)
+    assert thread_texts(client, thread_id) == ["second", "first"]
+    assert thread_texts(client, thread_id, sort="created") == [
+        "first",
+        "second",
+    ]

@@ -53,9 +53,7 @@ const MessageReplyForm = ({
             rich={true}
             allowColors={false}
             required={true}
-            label={`Reply to ${thread.other_user?.username ?? "a deleted user"}${
-              thread.replies_as_administrator ? ' as "Administration"' : ""
-            }`}
+            label="Message"
             name="text"
             markdownLimitKey="message_text"
           />

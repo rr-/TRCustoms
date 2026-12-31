@@ -1,5 +1,4 @@
 import styles from "./index.module.css";
-import { UserBlockButton } from "src/components/buttons/UserBlockButton";
 import { AwardList } from "src/components/common/AwardList";
 import { Button } from "src/components/common/Button";
 import { ButtonVariant } from "src/components/common/Button";
@@ -59,9 +58,6 @@ const UserSidebar = ({ user }: UserSidebarProps) => {
           <Button to={user.donation_url} icon={<IconHeart />}>
             Donate
           </Button>
-        )}
-        {isMessagingEnabled && user.is_active && isOtherUser && (
-          <UserBlockButton user={user} />
         )}
       </VerticalList>
     </VerticalList>

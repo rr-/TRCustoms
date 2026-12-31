@@ -76,7 +76,12 @@ const useInfiniteSearch = <TItem, TQuery extends GenericSearchQuery>(
   // Re-observe when pagination state changes (new page / exhausted), not on
   // every render — result is a fresh object each render.
   useInfiniteScroll(
-    { element: scrollRef, fetch: () => result.fetchNextPage() },
+    {
+      element: scrollRef,
+      fetch: () => {
+        if (result.hasNextPage && !result.isFetching) result.fetchNextPage();
+      },
+    },
     [result.hasNextPage, result.data?.pages?.length],
   );
 

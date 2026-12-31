@@ -1062,12 +1062,14 @@ paths:
         description: A search term.
         schema:
           type: string
-      - name: sort
-        required: false
-        in: query
-        description: Which field to use when ordering the results.
+      - in: query
+        name: sort
         schema:
           type: string
+          enum:
+          - -created
+          - created
+          default: -created
       tags:
       - messages
       responses:

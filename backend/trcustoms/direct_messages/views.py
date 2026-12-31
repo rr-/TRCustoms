@@ -51,13 +51,6 @@ def can_act_as_administrator(user: User) -> bool:
     return has_permission(user, UserPermission.MESSAGE_AS_ADMINISTRATOR)
 
 
-class ConversationPagination(CustomPagination):
-    def get_page_number(self, request, paginator):
-        if self.page_query_param not in request.query_params:
-            return paginator.num_pages
-        return super().get_page_number(request, paginator)
-
-
 class ThreadViewSet(
     MultiSerializerMixin,
     mixins.ListModelMixin,
@@ -185,18 +178,33 @@ class ThreadViewSet(
             thread, sender, status_code=status.HTTP_201_CREATED
         )
 
-    @extend_schema(responses=MessageSerializer(many=True))
+    @extend_schema(
+        responses=MessageSerializer(many=True),
+        parameters=[
+            OpenApiParameter(
+                "sort",
+                OpenApiTypes.STR,
+                enum=["-created", "created"],
+                default="-created",
+            ),
+        ],
+    )
     @action(
         detail=True,
         methods=["get"],
         url_path="messages",
-        pagination_class=ConversationPagination,
+        pagination_class=CustomPagination,
     )
     def thread_messages(self, request, pk: int) -> Response:
         thread = get_object_or_404(self.get_queryset(), pk=pk)
         self.get_thread_mailbox_owner(thread)
+        sort = request.query_params.get("sort", "-created")
+        if sort not in ("created", "-created"):
+            raise ValidationError({"sort": "Choose created or -created."})
         page = self.paginate_queryset(
-            thread.messages.select_related(
+            thread.messages.order_by(
+                sort, "-pk" if sort.startswith("-") else "pk"
+            ).select_related(
                 "sender", "sender__picture", "receiver", "receiver__picture"
             )
         )
