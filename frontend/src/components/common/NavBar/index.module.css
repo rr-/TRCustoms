@@ -72,7 +72,11 @@
       font: inherit;
       text-decoration: none;
       padding: 0.3rem 1rem;
-      display: inline-block;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      height: calc(var(--line-height) + 0.6rem);
+      box-sizing: border-box;
       background: var(--my-bg-color);
       transition:
         background var(--transition-speed),
