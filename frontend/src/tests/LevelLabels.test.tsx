@@ -24,6 +24,16 @@ test("renders all five labels as named buttons for keyboard and Vimium", () => {
       .map((button) => button.getAttribute("aria-label")),
   ).toEqual(["Debut", "Event", "Holiday", "Creative AI Use", "Best Work"]);
   expect(
+    screen.getByRole("button", { name: "Debut" }),
+  ).toHaveAccessibleDescription(
+    /The first publicly released custom level for one or more of its authors\./,
+  );
+  expect(
+    screen.getByRole("button", { name: "Best Work" }),
+  ).toHaveAccessibleDescription(
+    /The author's most positively rated solo custom level\./,
+  );
+  expect(
     screen.getByRole("button", { name: "Holiday" }),
   ).toHaveAccessibleDescription(/Themed around a holiday/);
 });

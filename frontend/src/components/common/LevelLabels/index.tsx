@@ -6,7 +6,8 @@ import type { LevelListing } from "src/services/LevelService";
 const labels = {
   debut: {
     title: "Debut",
-    description: "The builder's first publicly released custom level.",
+    description:
+      "The first publicly released custom level for one or more of its authors.",
   },
   event: {
     title: "Event",
@@ -24,7 +25,7 @@ const labels = {
   },
   "best-work": {
     title: "Best Work",
-    description: "The builder's most positively rated level.",
+    description: "The author's most positively rated solo custom level.",
   },
 };
 

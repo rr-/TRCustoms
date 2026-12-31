@@ -181,3 +181,18 @@ def test_labels_use_one_query_without_duplicate_levels(
         levels = list(Level.objects.with_labels())
         assert len(levels) == 1
         assert labels_for(levels[0]) == ["debut", "event", "holiday"]
+
+
+@pytest.mark.django_db
+def test_best_work_uses_only_solo_releases() -> None:
+    author = UserFactory()
+    coauthor = UserFactory(username="coauthor")
+    positive = RatingClassFactory(target=RatingClassSubject.LEVEL, position=1)
+    highest = RatingClassFactory(target=RatingClassSubject.LEVEL, position=3)
+    solo = LevelFactory(authors=[author], rating_class=positive)
+    collaboration = LevelFactory(
+        authors=[author, coauthor], rating_class=highest
+    )
+    assert "best-work" in labels_for(solo)
+    assert "best-work" not in labels_for(collaboration)
+    assert "debut" in labels_for(collaboration)

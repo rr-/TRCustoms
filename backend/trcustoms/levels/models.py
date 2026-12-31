@@ -105,10 +105,13 @@ class LevelQuerySet(models.QuerySet):
             .order_by("release_date", F("created").asc(nulls_last=True), "pk")
             .values("pk")[:1]
         )
+        # A second author makes a collaboration, which cannot be Best Work.
+        has_coauthors = Exists(
+            Level.authors.through.objects.filter(level_id=OuterRef("pk"))[1:]
+        )
         best_rating = (
-            public_levels.filter(
-                authors=OuterRef("pk"), rating_class__position__gt=0
-            )
+            public_levels.filter(~has_coauthors)
+            .filter(authors=OuterRef("pk"), rating_class__position__gt=0)
             .order_by("-rating_class__position")
             .values("rating_class__position")[:1]
         )
@@ -136,9 +139,12 @@ class LevelQuerySet(models.QuerySet):
                 Level.events.through.objects.filter(level_id=OuterRef("pk"))
             ),
             is_holiday=Exists(holiday_tags),
-            is_best_work=Exists(
-                authors.annotate(best_rating=Subquery(best_rating)).filter(
-                    best_rating=OuterRef("rating_class__position")
+            is_best_work=(
+                ~has_coauthors
+                & Exists(
+                    authors.annotate(best_rating=Subquery(best_rating)).filter(
+                        best_rating=OuterRef("rating_class__position")
+                    )
                 )
             ),
         )
