@@ -9,6 +9,7 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 
 from trcustoms.levels.models import Level
+from trcustoms.levels.preferences import filter_creative_ai
 from trcustoms.mixins import (
     AuditLogModelWatcherMixin,
     MultiSerializerMixin,
@@ -120,7 +121,10 @@ class ReviewViewSet(
                 or has_permission(auth_user, UserPermission.DELETE_REVIEWS)
             ):
                 raise
-            obj = get_object_or_404(self.queryset, pk=self.kwargs["pk"])
+            obj = get_object_or_404(
+                filter_creative_ai(self.queryset, self.request, "level__"),
+                pk=self.kwargs["pk"],
+            )
         self.check_object_permissions(self.request, obj)
         return obj
 
@@ -129,7 +133,11 @@ class ReviewViewSet(
         queryset = (
             super()
             .get_queryset()
-            .filter(level__in=Level.objects.visible_to(auth_user))
+            .filter(
+                level__in=filter_creative_ai(
+                    Level.objects.visible_to(auth_user), self.request
+                )
+            )
         )
 
         if author_ids := parse_ints(self.request.query_params.get("authors")):

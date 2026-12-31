@@ -9,6 +9,7 @@ from rest_framework.response import Response
 
 from trcustoms.common.serializers import EmptySerializer
 from trcustoms.levels.models import Level
+from trcustoms.levels.preferences import filter_creative_ai
 from trcustoms.mixins import (
     AuditLogModelWatcherMixin,
     MultiSerializerMixin,
@@ -109,7 +110,11 @@ class WalkthroughViewSet(
         queryset = (
             super()
             .get_queryset()
-            .filter(level__in=Level.objects.visible_to(auth_user))
+            .filter(
+                level__in=filter_creative_ai(
+                    Level.objects.visible_to(auth_user), self.request
+                )
+            )
         )
 
         if walkthrough_type := self.request.query_params.get(
@@ -151,7 +156,9 @@ class WalkthroughViewSet(
         auth_user = self.request.user
         obj = get_object_or_404(
             self.queryset.filter(
-                level__in=Level.objects.visible_to(auth_user)
+                level__in=filter_creative_ai(
+                    Level.objects.visible_to(auth_user), self.request
+                )
             ),
             pk=self.kwargs["pk"],
         )

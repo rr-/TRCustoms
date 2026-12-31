@@ -3,6 +3,7 @@ from rest_framework.generics import get_object_or_404
 from rest_framework.permissions import AllowAny, IsAuthenticated
 
 from trcustoms.levels.models import Level
+from trcustoms.levels.preferences import filter_creative_ai
 from trcustoms.mixins import (
     AuditLogModelWatcherMixin,
     MultiSerializerMixin,
@@ -96,7 +97,11 @@ class RatingViewSet(
         queryset = (
             super()
             .get_queryset()
-            .filter(level__in=Level.objects.visible_to(self.request.user))
+            .filter(
+                level__in=filter_creative_ai(
+                    Level.objects.visible_to(self.request.user), self.request
+                )
+            )
         )
 
         if author_ids := parse_ints(self.request.query_params.get("authors")):

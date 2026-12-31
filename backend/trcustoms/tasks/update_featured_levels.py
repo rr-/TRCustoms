@@ -196,22 +196,17 @@ def update_featured_levels() -> None:
     update_best_level_in_genre()
 
 
-def get_new_release() -> FeaturedLevel | None:
+def get_new_release(hide_creative_ai: bool = False) -> FeaturedLevel | None:
     def get_recent_level() -> Level:
-        recent_levels = (
-            Level.objects.downloadable()
-            .filter(
-                release_date__gte=timezone.localdate() - timedelta(days=7),
-            )
-            .all()
-        )
+        levels = Level.objects.downloadable()
+        if hide_creative_ai:
+            levels = levels.filter(has_creative_ai=False)
+        recent_levels = levels.filter(
+            release_date__gte=timezone.localdate() - timedelta(days=7),
+        ).all()
         if recent_levels:
             return random.choice(recent_levels)
-        return (
-            Level.objects.downloadable()
-            .order_by("-release_date", "-created")
-            .first()
-        )
+        return levels.order_by("-release_date", "-created").first()
 
     recent_level = get_recent_level()
     if recent_level:
@@ -226,12 +221,15 @@ def get_new_release() -> FeaturedLevel | None:
 
 def get_featured_level(
     feature_type: FeatureType,
+    hide_creative_ai: bool = False,
 ) -> FeaturedLevel | None:
     if feature_type == FeatureType.NEW_RELEASE:
-        return get_new_release()
+        return get_new_release(hide_creative_ai=hide_creative_ai)
     return (
         FeaturedLevel.objects.filter(
-            feature_type=feature_type, level__in=Level.objects.public()
+            feature_type=feature_type,
+            level__in=Level.objects.public(),
+            **({"level__has_creative_ai": False} if hide_creative_ai else {}),
         )
         .order_by("-created")
         .first()

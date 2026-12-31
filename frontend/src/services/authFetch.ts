@@ -28,6 +28,7 @@ const readErrorCode = async (
 export const createAuthFetch = (
   auth: AuthHandlers,
   baseFetch: typeof fetch = fetch,
+  hideCreativeAi: () => boolean = () => false,
 ): typeof fetch => {
   return async (input, init) => {
     // Materialise the request once so it can be re-issued after a refresh;
@@ -35,6 +36,9 @@ export const createAuthFetch = (
     const base = new Request(input, init);
     const { url, method, redirect, credentials } = base;
     const headers = new Headers(base.headers);
+    if ((method === "GET" || method === "HEAD") && hideCreativeAi()) {
+      headers.set("X-Hide-Creative-AI", "1");
+    }
     const body =
       method === "GET" || method === "HEAD"
         ? undefined

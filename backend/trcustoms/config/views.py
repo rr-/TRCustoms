@@ -20,6 +20,7 @@ from trcustoms.engines.models import Engine
 from trcustoms.genres.models import Genre
 from trcustoms.levels.consts import FeatureType
 from trcustoms.levels.models import Level, LevelDifficulty, LevelDuration
+from trcustoms.levels.preferences import hides_creative_ai
 from trcustoms.levels.serializers import FeaturedLevelsSerializer
 from trcustoms.news.models import GlobalMessage, News
 from trcustoms.ratings.models import Rating, RatingTemplateQuestion
@@ -49,8 +50,10 @@ def get_markdown_field_limits() -> dict[str, int | None]:
     }
 
 
-def get_walkthrough_stats() -> dict[str, int]:
+def get_walkthrough_stats(hide_creative_ai: bool = False) -> dict[str, int]:
     qs = Level.objects.public()
+    if hide_creative_ai:
+        qs = qs.filter(has_creative_ai=False)
     return dict(
         video_and_text=qs.with_both_walkthroughs().distinct().count(),
         video=qs.with_video_only_walkthroughs().distinct().count(),
@@ -59,9 +62,11 @@ def get_walkthrough_stats() -> dict[str, int]:
     )
 
 
-def get_rating_stats() -> list[dict[str, Any]]:
+def get_rating_stats(hide_creative_ai: bool = False) -> list[dict[str, Any]]:
     qs = (
-        Level.objects.all()
+        Level.objects.filter(
+            **({"has_creative_ai": False} if hide_creative_ai else {})
+        )
         .exclude(rating_class=None)
         .values(
             "rating_class__id",
@@ -91,14 +96,19 @@ def get_features() -> dict[str, bool]:
     )
 
 
-def get_config_data():
+def get_config_data(hide_creative_ai: bool = False) -> dict[str, Any]:
+    levels = Level.objects.all()
+    if hide_creative_ai:
+        levels = levels.filter(has_creative_ai=False)
     message_obj = GlobalMessage.objects.first()
     global_message = message_obj.message if message_obj else None
     context = dict(
         countries=Country.objects.order_by("name"),
-        tags=Tag.objects.with_counts(),
-        genres=Genre.objects.with_counts(),
-        engines=Engine.objects.with_counts().order_by("position"),
+        tags=Tag.objects.with_counts(hide_creative_ai=hide_creative_ai),
+        genres=Genre.objects.with_counts(hide_creative_ai=hide_creative_ai),
+        engines=Engine.objects.with_counts(
+            hide_creative_ai=hide_creative_ai
+        ).order_by("position"),
         difficulties=LevelDifficulty.objects.order_by("position"),
         durations=LevelDuration.objects.order_by("position"),
         rating_questions=RatingTemplateQuestion.objects.all(),
@@ -118,24 +128,22 @@ def get_config_data():
             max_release_delay_days=settings.MAX_RELEASE_DELAY_DAYS,
         ),
         stats=dict(
-            total_levels=Level.objects.public().count(),
-            total_ratings=Rating.objects.filter(
-                level__is_deleted=False
-            ).count(),
-            total_reviews=Review.objects.filter(
-                level__is_deleted=False
-            ).count(),
+            total_levels=levels.public().count(),
+            total_ratings=Rating.objects.filter(level__in=levels).count(),
+            total_reviews=Review.objects.filter(level__in=levels).count(),
             total_walkthroughs=Walkthrough.objects.filter(
                 status=WalkthroughStatus.APPROVED,
-                level__in=Level.objects.public(),
+                level__in=levels.public(),
             ).count(),
             total_downloads=(
-                Level.objects.all()
-                .aggregate(total_download_count=Sum("download_count"))
-                .get("total_download_count")
+                levels.aggregate(
+                    total_download_count=Sum("download_count")
+                ).get("total_download_count")
             ),
-            walkthroughs=get_walkthrough_stats(),
-            ratings=get_rating_stats(),
+            walkthroughs=get_walkthrough_stats(
+                hide_creative_ai=hide_creative_ai
+            ),
+            ratings=get_rating_stats(hide_creative_ai=hide_creative_ai),
         ),
         global_message=global_message,
         server_date=timezone.localdate(),
@@ -145,15 +153,26 @@ def get_config_data():
     return ConfigSerializer(instance=context).data
 
 
-def get_cached_config_data():
-    if (data := cache.get(CONFIG_CACHE_KEY)) is None:
-        data = get_config_data()
-        cache.set(CONFIG_CACHE_KEY, data, CONFIG_CACHE_TIMEOUT)
+def get_cached_config_data(hide_creative_ai: bool = False) -> dict[str, Any]:
+    key = (
+        f"{CONFIG_CACHE_KEY}:hide_creative_ai"
+        if hide_creative_ai
+        else CONFIG_CACHE_KEY
+    )
+    if (data := cache.get(key)) is None:
+        data = (
+            get_config_data(hide_creative_ai=True)
+            if hide_creative_ai
+            else get_config_data()
+        )
+        cache.set(key, data, CONFIG_CACHE_TIMEOUT)
     return data
 
 
 def clear_config_cache() -> None:
-    cache.delete(CONFIG_CACHE_KEY)
+    cache.delete_many(
+        [CONFIG_CACHE_KEY, f"{CONFIG_CACHE_KEY}:hide_creative_ai"]
+    )
 
 
 class ConfigView(APIView):
@@ -165,7 +184,9 @@ class ConfigView(APIView):
     def get(self, request) -> Response:
         return Response(
             {
-                **get_cached_config_data(),
+                **get_cached_config_data(
+                    hide_creative_ai=hides_creative_ai(request)
+                ),
                 "server_date": timezone.localdate().isoformat(),
             },
             status.HTTP_200_OK,
@@ -179,11 +200,19 @@ class FeaturedLevelsView(generics.RetrieveAPIView):
     def get_object(self):
         return {
             "monthly_hidden_gem": get_featured_level(
-                FeatureType.MONTHLY_HIDDEN_GEM
+                FeatureType.MONTHLY_HIDDEN_GEM,
+                hide_creative_ai=hides_creative_ai(self.request),
             ),
             "level_of_the_day": get_featured_level(
-                FeatureType.LEVEL_OF_THE_DAY
+                FeatureType.LEVEL_OF_THE_DAY,
+                hide_creative_ai=hides_creative_ai(self.request),
             ),
-            "best_in_genre": get_featured_level(FeatureType.BEST_IN_GENRE),
-            "new_release": get_featured_level(FeatureType.NEW_RELEASE),
+            "best_in_genre": get_featured_level(
+                FeatureType.BEST_IN_GENRE,
+                hide_creative_ai=hides_creative_ai(self.request),
+            ),
+            "new_release": get_featured_level(
+                FeatureType.NEW_RELEASE,
+                hide_creative_ai=hides_creative_ai(self.request),
+            ),
         }

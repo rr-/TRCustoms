@@ -79,6 +79,7 @@ MIDDLEWARE = [
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "trcustoms.common.middleware.TimezoneMiddleware",
+    "trcustoms.levels.preferences.CreativeAIPreferenceMiddleware",
 ]
 
 ROOT_URLCONF = "trcustoms.urls"

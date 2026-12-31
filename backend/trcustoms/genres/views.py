@@ -1,10 +1,11 @@
-from django.db.models import Count, OuterRef, Subquery
+from django.db.models import Count, OuterRef, QuerySet, Subquery
 from rest_framework import generics
 from rest_framework.permissions import AllowAny
 
 from trcustoms.genres.models import Genre
 from trcustoms.genres.serializers import GenreListingSerializer
 from trcustoms.levels.models import Level
+from trcustoms.levels.preferences import filter_creative_ai, hides_creative_ai
 
 
 class GenreListView(generics.ListAPIView):
@@ -14,11 +15,21 @@ class GenreListView(generics.ListAPIView):
     search_fields = ["name"]
     ordering_fields = ["name", "level_count", "created", "last_updated"]
 
+    def get_queryset(self) -> QuerySet[Genre]:
+        return Genre.objects.with_counts(
+            hide_creative_ai=hides_creative_ai(self.request)
+        )
+
 
 class GenreDetailView(generics.RetrieveAPIView):
     permission_classes = [AllowAny]
     queryset = Genre.objects.with_counts()
     serializer_class = GenreListingSerializer
+
+    def get_queryset(self) -> QuerySet[Genre]:
+        return Genre.objects.with_counts(
+            hide_creative_ai=hides_creative_ai(self.request)
+        )
 
 
 class GenreStatsView(generics.ListAPIView):
@@ -32,7 +43,7 @@ class GenreStatsView(generics.ListAPIView):
             Genre.objects.exclude(pk=pk)
             .annotate(
                 level_count=Subquery(
-                    Level.objects.public()
+                    filter_creative_ai(Level.objects.public(), self.request)
                     .filter(genres__pk=pk)
                     .filter(
                         genres=OuterRef("pk"),

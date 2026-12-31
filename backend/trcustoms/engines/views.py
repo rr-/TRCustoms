@@ -1,8 +1,10 @@
+from django.db.models import QuerySet
 from rest_framework import mixins, viewsets
 from rest_framework.permissions import AllowAny
 
 from trcustoms.engines.models import Engine
 from trcustoms.engines.serializers import EngineListingSerializer
+from trcustoms.levels.preferences import hides_creative_ai
 
 
 class EngineViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
@@ -11,3 +13,8 @@ class EngineViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
     serializer_class = EngineListingSerializer
     search_fields = ["name"]
     ordering_fields = ["name", "level_count", "created", "last_updated"]
+
+    def get_queryset(self) -> QuerySet[Engine]:
+        return Engine.objects.with_counts(
+            hide_creative_ai=hides_creative_ai(self.request)
+        )

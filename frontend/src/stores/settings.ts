@@ -19,6 +19,9 @@ interface SettingsState {
   getAllThemes: () => Theme[];
   setTheme: (theme: Theme) => void;
 
+  hideCreativeAi: boolean;
+  setHideCreativeAi: (hideCreativeAi: boolean) => void;
+
   infiniteScroll: boolean;
   setInfiniteScroll: (infiniteScroll: boolean) => void;
 
@@ -46,6 +49,12 @@ const useSettings = create<SettingsState>((set, get) => ({
   setAutoPlaylistChoice: (autoPlaylistChoice: AutoPlaylistChoice): void => {
     set((state) => ({ ...state, autoPlaylistChoice }));
     StorageService.setItem("autoPlaylistChoice", autoPlaylistChoice);
+  },
+
+  hideCreativeAi: StorageService.getItem("hideCreativeAi") === "true",
+  setHideCreativeAi: (hideCreativeAi: boolean): void => {
+    StorageService.setItem("hideCreativeAi", String(hideCreativeAi));
+    set({ hideCreativeAi });
   },
 
   infiniteScroll: StorageService.getItem("infiniteScroll") === "true" || false,

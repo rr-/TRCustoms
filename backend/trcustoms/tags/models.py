@@ -8,7 +8,7 @@ from trcustoms.common.models import DatesInfo
 
 
 class TagManager(models.Manager):
-    def with_counts(self):
+    def with_counts(self, hide_creative_ai: bool = False) -> models.QuerySet:
         return self.annotate(
             level_count=Count(
                 "level",
@@ -16,6 +16,11 @@ class TagManager(models.Manager):
                     level__is_deleted=False,
                     level__is_approved=True,
                     level__release_date__lte=timezone.localdate(),
+                )
+                & (
+                    Q(level__has_creative_ai=False)
+                    if hide_creative_ai
+                    else Q()
                 ),
             )
         )

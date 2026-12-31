@@ -7,6 +7,7 @@ from rest_framework.response import Response
 
 from trcustoms.common.serializers import EmptySerializer
 from trcustoms.levels.models import Level
+from trcustoms.levels.preferences import filter_creative_ai
 from trcustoms.mixins import PermissionsMixin
 from trcustoms.permissions import (
     AllowNone,
@@ -81,7 +82,9 @@ class PlaylistItemViewSet(
         user_id = self.kwargs["user_id"]
         return self.queryset.filter(
             user_id=user_id,
-            level__in=Level.objects.visible_to(self.request.user),
+            level__in=filter_creative_ai(
+                Level.objects.visible_to(self.request.user), self.request
+            ),
         )
 
     def get_serializer_context(self) -> dict:

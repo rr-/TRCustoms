@@ -24,6 +24,7 @@ from trcustoms.levels.logic import (
     reject_level,
 )
 from trcustoms.levels.models import Level, LevelFile
+from trcustoms.levels.preferences import filter_creative_ai, hides_creative_ai
 from trcustoms.levels.serializers import (
     LevelDetailsSerializer,
     LevelListingSerializer,
@@ -128,7 +129,10 @@ class LevelViewSet(
 
     def get_object(self):
         auth_user = self.request.user
-        obj = get_object_or_404(self.queryset, pk=self.kwargs["pk"])
+        obj = get_object_or_404(
+            filter_creative_ai(self.queryset, self.request),
+            pk=self.kwargs["pk"],
+        )
         self.check_object_permissions(self.request, obj)
 
         is_author = auth_user and obj.authors.filter(pk=auth_user.pk).exists()
@@ -149,7 +153,7 @@ class LevelViewSet(
             self.request.query_params,
             auth_user,
         )
-        return queryset.visible_to(auth_user)
+        return filter_creative_ai(queryset.visible_to(auth_user), self.request)
 
     @extend_schema(responses=LevelNestedSerializer)
     @action(
@@ -160,7 +164,9 @@ class LevelViewSet(
     )
     def random(self, request: Request) -> Response:
         # Return a concrete public level; clients put its URL in history.
-        levels = Level.objects.public().order_by("pk")
+        levels = filter_creative_ai(Level.objects.public(), request).order_by(
+            "pk"
+        )
         count = levels.count()
         if count == 0:
             raise NotFound("No public levels are available.")
@@ -214,7 +220,10 @@ class LevelFileViewSet(viewsets.GenericViewSet):
     @action(detail=True)
     def download(self, request, pk: int) -> Response:
         file = LevelFile.objects.filter(pk=pk).select_related("level").first()
-        if file is not None and file.level.is_deleted:
+        if file is not None and (
+            file.level.is_deleted
+            or (hides_creative_ai(request) and file.level.has_creative_ai)
+        ):
             raise Http404
         if (
             file is None

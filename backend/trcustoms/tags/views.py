@@ -1,4 +1,4 @@
-from django.db.models import Count, OuterRef, Subquery
+from django.db.models import Count, OuterRef, QuerySet, Subquery
 from django.http import Http404
 from drf_spectacular.utils import extend_schema
 from rest_framework import generics, serializers, status
@@ -8,6 +8,7 @@ from rest_framework.response import Response
 
 from trcustoms.common.serializers import EmptySerializer
 from trcustoms.levels.models import Level
+from trcustoms.levels.preferences import filter_creative_ai, hides_creative_ai
 from trcustoms.mixins import AuditLogModelWatcherMixin
 from trcustoms.permissions import AllowReadOnly, HasPermission
 from trcustoms.tags.logic import merge_tags
@@ -34,6 +35,11 @@ class TagListView(
             return TagListingSerializer
         return TagDetailsSerializer
 
+    def get_queryset(self) -> QuerySet[Tag]:
+        return Tag.objects.with_counts(
+            hide_creative_ai=hides_creative_ai(self.request)
+        )
+
 
 class TagDetailView(
     AuditLogModelWatcherMixin,
@@ -50,6 +56,11 @@ class TagDetailView(
             "DELETE": EmptySerializer,
         }.get(self.request.method, TagDetailsSerializer)
 
+    def get_queryset(self) -> QuerySet[Tag]:
+        return Tag.objects.with_counts(
+            hide_creative_ai=hides_creative_ai(self.request)
+        )
+
 
 class TagRetrieveByNameView(generics.RetrieveAPIView):
     permission_classes = [AllowAny]
@@ -58,7 +69,9 @@ class TagRetrieveByNameView(generics.RetrieveAPIView):
 
     def get_object(self):
         return get_object_or_404(
-            Tag.objects.with_counts().filter(
+            Tag.objects.with_counts(
+                hide_creative_ai=hides_creative_ai(self.request)
+            ).filter(
                 **{
                     f"{self.lookup_field}__iexact": self.kwargs[
                         self.lookup_field
@@ -103,7 +116,7 @@ class TagStatsView(generics.ListAPIView):
             Tag.objects.exclude(pk=pk)
             .annotate(
                 level_count=Subquery(
-                    Level.objects.public()
+                    filter_creative_ai(Level.objects.public(), self.request)
                     .filter(tags__pk=pk)
                     .filter(
                         tags=OuterRef("pk"),

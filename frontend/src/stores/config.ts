@@ -1,5 +1,6 @@
 import type { Config } from "src/services/ConfigService";
 import { ConfigService } from "src/services/ConfigService";
+import { useSettings } from "src/stores/settings";
 import { create } from "zustand";
 
 const defaultConfig: Config = {
@@ -65,8 +66,11 @@ const useConfig = create<ConfigState>((set) => ({
   isLoaded: false,
 
   refetchConfig: async (): Promise<void> => {
+    const hideCreativeAi = useSettings.getState().hideCreativeAi;
     try {
-      set({ config: await ConfigService.getConfig(), isLoaded: true });
+      const config = await ConfigService.getConfig();
+      if (hideCreativeAi !== useSettings.getState().hideCreativeAi) return;
+      set({ config, isLoaded: true });
     } catch (error) {
       // Keep the last-known (or default) config rather than letting an
       // unhandled rejection escape; the app degrades to empty tags/genres.

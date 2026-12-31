@@ -2,6 +2,7 @@ from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from trcustoms.community_events.models import Event, Winner
+from trcustoms.levels.preferences import filter_creative_ai
 from trcustoms.levels.serializers import LevelListingSerializer
 from trcustoms.uploads.serializers import UploadedFileNestedSerializer
 from trcustoms.users.serializers import UserNestedSerializer
@@ -33,13 +34,11 @@ class EventListingSerializer(serializers.ModelSerializer):
         ]
 
     def get_level_count(self, instance: Event) -> int:
-        # Use annotated count of public levels if present,
-        # otherwise count related public levels
-        return getattr(
-            instance,
-            "level_count",
-            instance.levels.public().count(),
-        )
+        if hasattr(instance, "level_count"):
+            return instance.level_count
+        return filter_creative_ai(
+            instance.levels.public(), self.context.get("request")
+        ).count()
 
 
 class EventDetailsSerializer(EventListingSerializer):
@@ -59,5 +58,7 @@ class EventDetailsSerializer(EventListingSerializer):
     @extend_schema_field(LevelListingSerializer(many=True))
     def get_levels(self, instance: Event) -> list[dict]:
         """Only include public levels (exclude pending and scheduled)."""
-        qs = instance.levels.public()
+        qs = filter_creative_ai(
+            instance.levels.public(), self.context.get("request")
+        )
         return LevelListingSerializer(qs, many=True, context=self.context).data
