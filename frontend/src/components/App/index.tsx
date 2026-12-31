@@ -4,10 +4,10 @@ import { Routes } from "react-router-dom";
 import { Route } from "react-router-dom";
 import { EnvironmentWatermark } from "src/components/common/EnvironmentWatermark";
 import { FeaturePageGuard } from "src/components/common/FeatureGuard";
+import { GlobalMessage } from "src/components/common/GlobalMessage";
 import { Loader } from "src/components/common/Loader";
 import { NavBar } from "src/components/common/NavBar";
 import { PageMetadata } from "src/components/common/PageMetadata";
-import { useConfig } from "src/stores/config";
 import { useSettings } from "src/stores/settings";
 import { useUser } from "src/stores/user";
 import { useViewerCache } from "src/utils/useViewerCache";
@@ -363,17 +363,6 @@ const AppRoutes = () => {
         <Route path="*" element={<Error404Page />} />
       </Routes>
     </Suspense>
-  );
-};
-
-const GlobalMessage = () => {
-  const { config } = useConfig();
-  return (
-    <>
-      {config.global_message && (
-        <div className={styles.globalMessage}>{config.global_message}</div>
-      )}
-    </>
   );
 };
 

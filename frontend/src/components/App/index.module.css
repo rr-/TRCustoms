@@ -10,12 +10,3 @@
   margin-top: 1rem;
   margin-bottom: 1rem;
 }
-
-.globalMessage {
-  background-color: var(--message-bg-color);
-  color: var(--message-accent-fg-color);
-  border: 1px solid var(--blockquote-border-color);
-  padding: 0.5rem;
-  text-align: center;
-  margin-bottom: 1rem;
-}

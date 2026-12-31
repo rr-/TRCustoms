@@ -2960,6 +2960,9 @@ components:
         global_message:
           type: string
           nullable: true
+        global_message_revision:
+          type: string
+          nullable: true
         server_date:
           type: string
           format: date

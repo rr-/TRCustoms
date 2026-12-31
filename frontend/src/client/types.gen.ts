@@ -53,6 +53,7 @@ export type Config = {
     limits: GlobalLimits;
     stats: GlobalStats;
     global_message?: string | null;
+    global_message_revision?: string | null;
     server_date: string;
     administrator: UserNested | null;
     features: Features;
@@ -1207,6 +1208,7 @@ export type ConfigWritable = {
     limits: GlobalLimits;
     stats: GlobalStatsWritable;
     global_message?: string | null;
+    global_message_revision?: string | null;
     server_date: string;
     administrator: UserNestedWritable | null;
     features: Features;

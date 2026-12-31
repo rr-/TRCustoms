@@ -70,6 +70,9 @@ class ConfigSerializer(serializers.Serializer):
     limits = GlobalLimitsSerializer()
     stats = GlobalStatsSerializer()
     global_message = serializers.CharField(allow_null=True, required=False)
+    global_message_revision = serializers.CharField(
+        allow_null=True, required=False
+    )
     server_date = serializers.DateField()
     administrator = UserNestedSerializer(allow_null=True)
     features = FeaturesSerializer()

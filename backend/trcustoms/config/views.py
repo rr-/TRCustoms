@@ -164,6 +164,11 @@ def get_config_data(
             ),
         ),
         global_message=global_message,
+        global_message_revision=(
+            f"{message_obj.pk}:{message_obj.last_updated or ''}"
+            if message_obj
+            else None
+        ),
         server_date=timezone.localdate(),
         administrator=get_administrator(),
         features=get_features(),
@@ -180,7 +185,9 @@ def get_cached_config_data(
             CONFIG_CACHE_GENERATION_KEY, lambda: uuid4().hex, timeout=None
         )
         key = f"{CONFIG_CACHE_KEY}:hide_creative_ai:{generation}:{author_id}"
-    if (data := cache.get(key)) is None:
+    if (
+        data := cache.get(key)
+    ) is None or "global_message_revision" not in data:
         data = (
             get_config_data(hide_creative_ai=True, author_id=author_id)
             if hide_creative_ai
