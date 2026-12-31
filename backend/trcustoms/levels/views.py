@@ -222,7 +222,13 @@ class LevelFileViewSet(viewsets.GenericViewSet):
         file = LevelFile.objects.filter(pk=pk).select_related("level").first()
         if file is not None and (
             file.level.is_deleted
-            or (hides_creative_ai(request) and file.level.has_creative_ai)
+            or (
+                hides_creative_ai(request)
+                and file.level.has_creative_ai
+                and not filter_creative_ai(
+                    Level.objects.filter(pk=file.level_id), request
+                ).exists()
+            )
         ):
             raise Http404
         if (

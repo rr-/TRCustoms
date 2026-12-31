@@ -61,17 +61,25 @@ interface ConfigState {
   refetchConfig: () => Promise<void>;
 }
 
+let configRequestId = 0;
+
 const useConfig = create<ConfigState>((set) => ({
   config: defaultConfig,
   isLoaded: false,
 
   refetchConfig: async (): Promise<void> => {
+    const requestId = ++configRequestId;
     const hideCreativeAi = useSettings.getState().hideCreativeAi;
     try {
       const config = await ConfigService.getConfig();
-      if (hideCreativeAi !== useSettings.getState().hideCreativeAi) return;
+      if (
+        requestId !== configRequestId ||
+        hideCreativeAi !== useSettings.getState().hideCreativeAi
+      )
+        return;
       set({ config, isLoaded: true });
     } catch (error) {
+      if (requestId !== configRequestId) return;
       // Keep the last-known (or default) config rather than letting an
       // unhandled rejection escape; the app degrades to empty tags/genres.
       console.error("Failed to load site config", error);

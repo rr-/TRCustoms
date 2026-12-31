@@ -1,8 +1,9 @@
 from typing import Any
+from uuid import uuid4
 
 from django.conf import settings
 from django.core.cache import cache
-from django.db.models import Count, Sum
+from django.db.models import Count, Q, Sum
 from django.utils import timezone
 from drf_spectacular.utils import extend_schema
 from rest_framework import generics, status
@@ -20,8 +21,12 @@ from trcustoms.engines.models import Engine
 from trcustoms.genres.models import Genre
 from trcustoms.levels.consts import FeatureType
 from trcustoms.levels.models import Level, LevelDifficulty, LevelDuration
-from trcustoms.levels.preferences import hides_creative_ai
+from trcustoms.levels.preferences import (
+    creative_ai_author_id,
+    hides_creative_ai,
+)
 from trcustoms.levels.serializers import FeaturedLevelsSerializer
+from trcustoms.levels.visibility import creative_ai_visibility
 from trcustoms.news.models import GlobalMessage, News
 from trcustoms.ratings.models import Rating, RatingTemplateQuestion
 from trcustoms.reviews.models import Review
@@ -33,6 +38,7 @@ from trcustoms.walkthroughs.models import Walkthrough
 
 CONFIG_CACHE_KEY = "config_data"
 CONFIG_CACHE_TIMEOUT = 60
+CONFIG_CACHE_GENERATION_KEY = "config_data_generation"
 
 
 def get_model_field_limit(model: type, field_name: str) -> int | None:
@@ -50,10 +56,12 @@ def get_markdown_field_limits() -> dict[str, int | None]:
     }
 
 
-def get_walkthrough_stats(hide_creative_ai: bool = False) -> dict[str, int]:
+def get_walkthrough_stats(
+    hide_creative_ai: bool = False, author_id: int | None = None
+) -> dict[str, int]:
     qs = Level.objects.public()
     if hide_creative_ai:
-        qs = qs.filter(has_creative_ai=False)
+        qs = qs.filter(creative_ai_visibility(author_id))
     return dict(
         video_and_text=qs.with_both_walkthroughs().distinct().count(),
         video=qs.with_video_only_walkthroughs().distinct().count(),
@@ -62,10 +70,12 @@ def get_walkthrough_stats(hide_creative_ai: bool = False) -> dict[str, int]:
     )
 
 
-def get_rating_stats(hide_creative_ai: bool = False) -> list[dict[str, Any]]:
+def get_rating_stats(
+    hide_creative_ai: bool = False, author_id: int | None = None
+) -> list[dict[str, Any]]:
     qs = (
         Level.objects.filter(
-            **({"has_creative_ai": False} if hide_creative_ai else {})
+            creative_ai_visibility(author_id) if hide_creative_ai else Q()
         )
         .exclude(rating_class=None)
         .values(
@@ -96,18 +106,24 @@ def get_features() -> dict[str, bool]:
     )
 
 
-def get_config_data(hide_creative_ai: bool = False) -> dict[str, Any]:
+def get_config_data(
+    hide_creative_ai: bool = False, author_id: int | None = None
+) -> dict[str, Any]:
     levels = Level.objects.all()
     if hide_creative_ai:
-        levels = levels.filter(has_creative_ai=False)
+        levels = levels.filter(creative_ai_visibility(author_id))
     message_obj = GlobalMessage.objects.first()
     global_message = message_obj.message if message_obj else None
     context = dict(
         countries=Country.objects.order_by("name"),
-        tags=Tag.objects.with_counts(hide_creative_ai=hide_creative_ai),
-        genres=Genre.objects.with_counts(hide_creative_ai=hide_creative_ai),
+        tags=Tag.objects.with_counts(
+            hide_creative_ai=hide_creative_ai, author_id=author_id
+        ),
+        genres=Genre.objects.with_counts(
+            hide_creative_ai=hide_creative_ai, author_id=author_id
+        ),
         engines=Engine.objects.with_counts(
-            hide_creative_ai=hide_creative_ai
+            hide_creative_ai=hide_creative_ai, author_id=author_id
         ).order_by("position"),
         difficulties=LevelDifficulty.objects.order_by("position"),
         durations=LevelDuration.objects.order_by("position"),
@@ -141,9 +157,11 @@ def get_config_data(hide_creative_ai: bool = False) -> dict[str, Any]:
                 ).get("total_download_count")
             ),
             walkthroughs=get_walkthrough_stats(
-                hide_creative_ai=hide_creative_ai
+                hide_creative_ai=hide_creative_ai, author_id=author_id
             ),
-            ratings=get_rating_stats(hide_creative_ai=hide_creative_ai),
+            ratings=get_rating_stats(
+                hide_creative_ai=hide_creative_ai, author_id=author_id
+            ),
         ),
         global_message=global_message,
         server_date=timezone.localdate(),
@@ -153,15 +171,18 @@ def get_config_data(hide_creative_ai: bool = False) -> dict[str, Any]:
     return ConfigSerializer(instance=context).data
 
 
-def get_cached_config_data(hide_creative_ai: bool = False) -> dict[str, Any]:
-    key = (
-        f"{CONFIG_CACHE_KEY}:hide_creative_ai"
-        if hide_creative_ai
-        else CONFIG_CACHE_KEY
-    )
+def get_cached_config_data(
+    hide_creative_ai: bool = False, author_id: int | None = None
+) -> dict[str, Any]:
+    key = CONFIG_CACHE_KEY
+    if hide_creative_ai:
+        generation = cache.get_or_set(
+            CONFIG_CACHE_GENERATION_KEY, lambda: uuid4().hex, timeout=None
+        )
+        key = f"{CONFIG_CACHE_KEY}:hide_creative_ai:{generation}:{author_id}"
     if (data := cache.get(key)) is None:
         data = (
-            get_config_data(hide_creative_ai=True)
+            get_config_data(hide_creative_ai=True, author_id=author_id)
             if hide_creative_ai
             else get_config_data()
         )
@@ -170,9 +191,10 @@ def get_cached_config_data(hide_creative_ai: bool = False) -> dict[str, Any]:
 
 
 def clear_config_cache() -> None:
-    cache.delete_many(
-        [CONFIG_CACHE_KEY, f"{CONFIG_CACHE_KEY}:hide_creative_ai"]
-    )
+    cache.delete(CONFIG_CACHE_KEY)
+    # Expire every author-specific view without retaining an index of users.
+    # Old entries disappear with their normal, short cache lifetime.
+    cache.set(CONFIG_CACHE_GENERATION_KEY, uuid4().hex, timeout=None)
 
 
 class ConfigView(APIView):
@@ -185,7 +207,8 @@ class ConfigView(APIView):
         return Response(
             {
                 **get_cached_config_data(
-                    hide_creative_ai=hides_creative_ai(request)
+                    hide_creative_ai=hides_creative_ai(request),
+                    author_id=creative_ai_author_id(request),
                 ),
                 "server_date": timezone.localdate().isoformat(),
             },
@@ -202,17 +225,21 @@ class FeaturedLevelsView(generics.RetrieveAPIView):
             "monthly_hidden_gem": get_featured_level(
                 FeatureType.MONTHLY_HIDDEN_GEM,
                 hide_creative_ai=hides_creative_ai(self.request),
+                author_id=creative_ai_author_id(self.request),
             ),
             "level_of_the_day": get_featured_level(
                 FeatureType.LEVEL_OF_THE_DAY,
                 hide_creative_ai=hides_creative_ai(self.request),
+                author_id=creative_ai_author_id(self.request),
             ),
             "best_in_genre": get_featured_level(
                 FeatureType.BEST_IN_GENRE,
                 hide_creative_ai=hides_creative_ai(self.request),
+                author_id=creative_ai_author_id(self.request),
             ),
             "new_release": get_featured_level(
                 FeatureType.NEW_RELEASE,
                 hide_creative_ai=hides_creative_ai(self.request),
+                author_id=creative_ai_author_id(self.request),
             ),
         }

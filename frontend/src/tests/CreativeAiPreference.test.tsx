@@ -5,10 +5,12 @@ import { MemoryRouter } from "react-router-dom";
 import { SettingsPage } from "src/components/pages/SettingsPage";
 import { ConfigService } from "src/services/ConfigService";
 import { StorageService } from "src/services/StorageService";
+import type { UserDetails } from "src/services/UserService";
 import { createAuthFetch } from "src/services/authFetch";
 import { queryKeys } from "src/services/queryKeys";
 import { defaultConfig, useConfig } from "src/stores/config";
 import { useSettings } from "src/stores/settings";
+import { useUser } from "src/stores/user";
 import { afterEach, expect, test, vi } from "vitest";
 
 afterEach(() => StorageService.removeItem("hideCreativeAi"));
@@ -69,25 +71,49 @@ test("read requests use the current preference while writes remain unchanged", a
   expect(seen).toEqual([null, "1", "1", null, null]);
 });
 
-test("a late config response cannot restore statistics from the old preference", async () => {
-  let finish: (config: typeof defaultConfig) => void = () => {};
-  const old = new Promise<typeof defaultConfig>((resolve) => {
-    finish = resolve;
+test.each([true, false])(
+  "a late config response cannot restore old viewer statistics (preference changed: %s)",
+  async (changePreference) => {
+    let finish: (config: typeof defaultConfig) => void = () => {};
+    const old = new Promise<typeof defaultConfig>((resolve) => {
+      finish = resolve;
+    });
+    const filtered = {
+      ...defaultConfig,
+      stats: { ...defaultConfig.stats, total_levels: 1 },
+    };
+    vi.spyOn(ConfigService, "getConfig")
+      .mockReturnValueOnce(old)
+      .mockResolvedValueOnce(filtered);
+    const pending = useConfig.getState().refetchConfig();
+    if (changePreference) useSettings.getState().setHideCreativeAi(true);
+    await useConfig.getState().refetchConfig();
+    finish({
+      ...defaultConfig,
+      stats: { ...defaultConfig.stats, total_levels: 2 },
+    });
+    await pending;
+    expect(useConfig.getState().config.stats.total_levels).toBe(1);
+  },
+);
+
+test("staff see a disabled AI preference without losing the saved setting", () => {
+  useSettings.setState({ hideCreativeAi: true });
+  useUser.setState({ user: { id: 1, is_staff: true } as UserDetails });
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter>
+        <SettingsPage />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  const checkbox = screen.getByRole("checkbox", {
+    name: "Hide levels with Creative AI Use",
   });
-  const filtered = {
-    ...defaultConfig,
-    stats: { ...defaultConfig.stats, total_levels: 1 },
-  };
-  vi.spyOn(ConfigService, "getConfig")
-    .mockReturnValueOnce(old)
-    .mockResolvedValueOnce(filtered);
-  const pending = useConfig.getState().refetchConfig();
-  useSettings.getState().setHideCreativeAi(true);
-  await useConfig.getState().refetchConfig();
-  finish({
-    ...defaultConfig,
-    stats: { ...defaultConfig.stats, total_levels: 2 },
-  });
-  await pending;
-  expect(useConfig.getState().config.stats.total_levels).toBe(1);
+  expect(checkbox).toBeDisabled();
+  expect(checkbox).not.toBeChecked();
+  expect(
+    screen.getByText("Staff always see levels with Creative AI Use."),
+  ).toBeInTheDocument();
+  expect(useSettings.getState().hideCreativeAi).toBe(true);
 });

@@ -8,7 +8,11 @@ from rest_framework.response import Response
 
 from trcustoms.common.serializers import EmptySerializer
 from trcustoms.levels.models import Level
-from trcustoms.levels.preferences import filter_creative_ai, hides_creative_ai
+from trcustoms.levels.preferences import (
+    creative_ai_author_id,
+    filter_creative_ai,
+    hides_creative_ai,
+)
 from trcustoms.mixins import AuditLogModelWatcherMixin
 from trcustoms.permissions import AllowReadOnly, HasPermission
 from trcustoms.tags.logic import merge_tags
@@ -37,7 +41,8 @@ class TagListView(
 
     def get_queryset(self) -> QuerySet[Tag]:
         return Tag.objects.with_counts(
-            hide_creative_ai=hides_creative_ai(self.request)
+            hide_creative_ai=hides_creative_ai(self.request),
+            author_id=creative_ai_author_id(self.request),
         )
 
 
@@ -58,7 +63,8 @@ class TagDetailView(
 
     def get_queryset(self) -> QuerySet[Tag]:
         return Tag.objects.with_counts(
-            hide_creative_ai=hides_creative_ai(self.request)
+            hide_creative_ai=hides_creative_ai(self.request),
+            author_id=creative_ai_author_id(self.request),
         )
 
 
@@ -70,7 +76,8 @@ class TagRetrieveByNameView(generics.RetrieveAPIView):
     def get_object(self):
         return get_object_or_404(
             Tag.objects.with_counts(
-                hide_creative_ai=hides_creative_ai(self.request)
+                hide_creative_ai=hides_creative_ai(self.request),
+                author_id=creative_ai_author_id(self.request),
             ).filter(
                 **{
                     f"{self.lookup_field}__iexact": self.kwargs[

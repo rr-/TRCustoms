@@ -9,6 +9,7 @@ from trcustoms.common.models import RatingClass
 from trcustoms.genres.models import Genre
 from trcustoms.levels.consts import FeatureType
 from trcustoms.levels.models import FeaturedLevel, Level
+from trcustoms.levels.visibility import creative_ai_visibility
 
 
 def feature_level(
@@ -196,11 +197,13 @@ def update_featured_levels() -> None:
     update_best_level_in_genre()
 
 
-def get_new_release(hide_creative_ai: bool = False) -> FeaturedLevel | None:
+def get_new_release(
+    hide_creative_ai: bool = False, author_id: int | None = None
+) -> FeaturedLevel | None:
     def get_recent_level() -> Level:
         levels = Level.objects.downloadable()
         if hide_creative_ai:
-            levels = levels.filter(has_creative_ai=False)
+            levels = levels.filter(creative_ai_visibility(author_id))
         recent_levels = levels.filter(
             release_date__gte=timezone.localdate() - timedelta(days=7),
         ).all()
@@ -222,15 +225,17 @@ def get_new_release(hide_creative_ai: bool = False) -> FeaturedLevel | None:
 def get_featured_level(
     feature_type: FeatureType,
     hide_creative_ai: bool = False,
+    author_id: int | None = None,
 ) -> FeaturedLevel | None:
     if feature_type == FeatureType.NEW_RELEASE:
-        return get_new_release(hide_creative_ai=hide_creative_ai)
-    return (
-        FeaturedLevel.objects.filter(
-            feature_type=feature_type,
-            level__in=Level.objects.public(),
-            **({"level__has_creative_ai": False} if hide_creative_ai else {}),
+        return get_new_release(
+            hide_creative_ai=hide_creative_ai, author_id=author_id
         )
-        .order_by("-created")
-        .first()
+    features = FeaturedLevel.objects.filter(
+        feature_type=feature_type, level__in=Level.objects.public()
     )
+    if hide_creative_ai:
+        features = features.filter(
+            creative_ai_visibility(author_id, "level__")
+        )
+    return features.order_by("-created").first()

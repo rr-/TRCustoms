@@ -5,12 +5,15 @@ from django.utils import timezone
 from trcustoms.audit_logs import registry
 from trcustoms.common.models import DatesInfo
 from trcustoms.levels.models import Level
+from trcustoms.levels.visibility import creative_ai_visibility
 from trcustoms.uploads.models import UploadedFile
 from trcustoms.users.models import User
 
 
 class EventQuerySet(models.QuerySet):
-    def with_counts(self, hide_creative_ai: bool = False) -> models.QuerySet:
+    def with_counts(
+        self, hide_creative_ai: bool = False, author_id: int | None = None
+    ) -> models.QuerySet:
         # Annotate with count of public levels only
         return self.annotate(
             level_count=Count(
@@ -21,7 +24,7 @@ class EventQuerySet(models.QuerySet):
                     levels__release_date__lte=timezone.localdate(),
                 )
                 & (
-                    Q(levels__has_creative_ai=False)
+                    creative_ai_visibility(author_id, "levels__")
                     if hide_creative_ai
                     else Q()
                 ),

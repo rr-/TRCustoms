@@ -10,6 +10,7 @@ import { PageMetadata } from "src/components/common/PageMetadata";
 import { useConfig } from "src/stores/config";
 import { useSettings } from "src/stores/settings";
 import { useUser } from "src/stores/user";
+import { useViewerCache } from "src/utils/useViewerCache";
 
 // Each page is code-split into its own chunk so the initial bundle no longer
 // ships every route. The pages use named exports, so unwrap the chosen name
@@ -378,16 +379,15 @@ const GlobalMessage = () => {
 
 const App = () => {
   const { theme } = useSettings();
+  useViewerCache();
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme.stub;
   }, [theme]);
 
   useEffect(() => {
-    // Load global state once when the application starts: restore the session
-    // and fetch the site config.
+    // Restore the session once; the viewer cache hook loads its site config.
     useUser.getState().fetchUser();
-    useConfig.getState().refetchConfig();
   }, []);
 
   const classNames = [styles.content, styles.mainContainer];

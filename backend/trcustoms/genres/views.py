@@ -5,7 +5,11 @@ from rest_framework.permissions import AllowAny
 from trcustoms.genres.models import Genre
 from trcustoms.genres.serializers import GenreListingSerializer
 from trcustoms.levels.models import Level
-from trcustoms.levels.preferences import filter_creative_ai, hides_creative_ai
+from trcustoms.levels.preferences import (
+    creative_ai_author_id,
+    filter_creative_ai,
+    hides_creative_ai,
+)
 
 
 class GenreListView(generics.ListAPIView):
@@ -17,7 +21,8 @@ class GenreListView(generics.ListAPIView):
 
     def get_queryset(self) -> QuerySet[Genre]:
         return Genre.objects.with_counts(
-            hide_creative_ai=hides_creative_ai(self.request)
+            hide_creative_ai=hides_creative_ai(self.request),
+            author_id=creative_ai_author_id(self.request),
         )
 
 
@@ -28,7 +33,8 @@ class GenreDetailView(generics.RetrieveAPIView):
 
     def get_queryset(self) -> QuerySet[Genre]:
         return Genre.objects.with_counts(
-            hide_creative_ai=hides_creative_ai(self.request)
+            hide_creative_ai=hides_creative_ai(self.request),
+            author_id=creative_ai_author_id(self.request),
         )
 
 

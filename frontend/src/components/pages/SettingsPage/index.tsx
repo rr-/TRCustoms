@@ -113,6 +113,8 @@ const EmailSettings = () => {
 };
 
 const OtherSettings = () => {
+  const { user } = useUser();
+  const isStaff = !!(user?.is_staff || user?.is_superuser);
   const queryClient = useQueryClient();
   const { refetchConfig } = useConfig();
   const {
@@ -132,13 +134,16 @@ const OtherSettings = () => {
 
       <Checkbox
         label="Hide levels with Creative AI Use"
-        checked={hideCreativeAi}
+        checked={hideCreativeAi && !isStaff}
+        disabled={isStaff}
         onChange={(event) => {
           setHideCreativeAi(event.target.checked);
           void queryClient.resetQueries();
           void refetchConfig();
         }}
       />
+
+      {isStaff && <p>Staff always see levels with Creative AI Use.</p>}
 
       <Checkbox
         label="Enable infinite scroll"

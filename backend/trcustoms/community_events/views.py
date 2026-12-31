@@ -6,7 +6,10 @@ from trcustoms.community_events.serializers import (
     EventDetailsSerializer,
     EventListingSerializer,
 )
-from trcustoms.levels.preferences import hides_creative_ai
+from trcustoms.levels.preferences import (
+    creative_ai_author_id,
+    hides_creative_ai,
+)
 from trcustoms.mixins import AuditLogModelWatcherMixin, MultiSerializerMixin
 
 
@@ -32,7 +35,10 @@ class EventViewSet(
         qs = (
             super()
             .get_queryset()
-            .with_counts(hide_creative_ai=hides_creative_ai(self.request))
+            .with_counts(
+                hide_creative_ai=hides_creative_ai(self.request),
+                author_id=creative_ai_author_id(self.request),
+            )
         )
         year = self.request.query_params.get("year")
         if year is not None:

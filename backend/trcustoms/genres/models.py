@@ -5,10 +5,13 @@ from django.utils import timezone
 
 from trcustoms.audit_logs import registry
 from trcustoms.common.models import DatesInfo
+from trcustoms.levels.visibility import creative_ai_visibility
 
 
 class GenreManager(models.Manager):
-    def with_counts(self, hide_creative_ai: bool = False) -> models.QuerySet:
+    def with_counts(
+        self, hide_creative_ai: bool = False, author_id: int | None = None
+    ) -> models.QuerySet:
         return self.annotate(
             level_count=Count(
                 "level",
@@ -18,7 +21,7 @@ class GenreManager(models.Manager):
                     level__release_date__lte=timezone.localdate(),
                 )
                 & (
-                    Q(level__has_creative_ai=False)
+                    creative_ai_visibility(author_id, "level__")
                     if hide_creative_ai
                     else Q()
                 ),
