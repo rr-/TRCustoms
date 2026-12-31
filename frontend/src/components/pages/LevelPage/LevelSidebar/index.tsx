@@ -119,6 +119,10 @@ const LevelSidebar = ({ level }: LevelSidebarProps) => {
           {releaseDate ? formatDate(releaseDate) : "unknown"}
         </DefinitionItem>
 
+        {level.has_creative_ai && (
+          <DefinitionItem term="Creative AI Use">Yes</DefinitionItem>
+        )}
+
         {level.last_user_content_updated ? (
           <DefinitionItem term="Last updated">
             {formatDate(level.last_user_content_updated)}
@@ -166,10 +170,6 @@ const LevelSidebar = ({ level }: LevelSidebarProps) => {
             EMPTY_INPUT_PLACEHOLDER
           )}
         </DefinitionItem>
-
-        {level.has_creative_ai && (
-          <DefinitionItem term="Creative AI Use">Yes</DefinitionItem>
-        )}
 
         <DefinitionItem term="Tags">
           {level.tags.length ? (
