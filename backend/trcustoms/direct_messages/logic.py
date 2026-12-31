@@ -53,11 +53,7 @@ def can_reply(sender: User, thread: Thread) -> bool:
     if sender == get_administrator():
         return True
     receiver = thread.get_other_participant(sender)
-    return (
-        receiver is not None
-        and receiver.is_active
-        and not is_blocked(sender, receiver)
-    )
+    return receiver is not None and can_message(sender, receiver)
 
 
 def post_message(

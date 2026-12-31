@@ -25,3 +25,20 @@
 .picture {
   display: block;
 }
+
+.logo {
+  display: inline-flex;
+  justify-content: center;
+  flex-shrink: 0;
+  color: var(--fg-color);
+}
+
+.logo.small {
+  width: var(--user-pic-size, 2rem);
+  height: var(--user-pic-size, 2rem);
+}
+
+.logo.medium,
+.logo.full {
+  aspect-ratio: 1;
+}

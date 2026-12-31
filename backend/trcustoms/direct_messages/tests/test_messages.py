@@ -326,15 +326,22 @@ def test_outsiders_cannot_see_or_reply_to_thread() -> None:
 
 
 @pytest.mark.django_db
-def test_disabling_messages_keeps_existing_threads_open() -> None:
+def test_disabling_messages_stops_normal_replies_in_existing_threads() -> None:
     alice = UserFactory(username="alice")
     bob = UserFactory(username="bob")
-    thread_id = start(client_for(alice), bob).json()["id"]
+    alice_client = client_for(alice)
+    thread_id = start(alice_client, bob).json()["id"]
     UserSettings.objects.update_or_create(
         user=bob, defaults={"allow_messages": False}
     )
 
-    assert reply(client_for(alice), thread_id).status_code == 201
+    assert reply(alice_client, thread_id).status_code == 403
+    details = alice_client.get(f"/api/messages/threads/{thread_id}/").json()
+    assert details["can_reply"] is False
+    assert start(alice_client, bob).status_code == 400
+    assert Message.objects.filter(thread_id=thread_id).count() == 1
+    UserSettings.objects.filter(user=bob).update(allow_messages=True)
+    assert reply(alice_client, thread_id).status_code == 201
 
 
 @pytest.mark.django_db
@@ -570,3 +577,22 @@ def test_message_sorting_breaks_timestamp_ties_by_id() -> None:
         "first",
         "second",
     ]
+
+
+@pytest.mark.django_db
+def test_administration_can_reply_when_receiving_is_disabled(
+    staff_api_client: APIClient,
+) -> None:
+    administrator()
+    receiver = UserFactory(username="receiver")
+    thread_id = start(
+        staff_api_client, receiver, send_as_administrator=True
+    ).json()["id"]
+    UserSettings.objects.update_or_create(
+        user=receiver, defaults={"allow_messages": False}
+    )
+    assert reply(staff_api_client, thread_id).status_code == 201
+    details = staff_api_client.get(
+        f"/api/messages/threads/{thread_id}/"
+    ).json()
+    assert details["can_reply"] is True
