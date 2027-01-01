@@ -14,6 +14,7 @@ decides the extension, but never gets the final say on what is kept.
 
 import hashlib
 import re
+from contextlib import closing
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -117,7 +118,8 @@ def _read_head(client, key: str) -> bytes:
         Key=key,
         Range=f"bytes=0-{MAGIC_PREFIX_SIZE - 1}",
     )
-    with response["Body"] as body:
+    # StreamingBody's "with" gives the raw urllib3 stream, not itself
+    with closing(response["Body"]) as body:
         return body.read(MAGIC_PREFIX_SIZE)
 
 
@@ -127,7 +129,7 @@ def _compute_md5(client, key: str) -> str:
         Bucket=settings.AWS_STORAGE_BUCKET_NAME, Key=key
     )
     md5 = hashlib.md5()
-    with response["Body"] as body:
+    with closing(response["Body"]) as body:
         for chunk in body.iter_chunks():
             md5.update(chunk)
     return md5.hexdigest()

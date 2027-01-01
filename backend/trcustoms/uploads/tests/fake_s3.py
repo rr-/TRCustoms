@@ -1,29 +1,13 @@
 """A minimal in-memory stand-in for the S3 client used by presigned uploads."""
 
 import hashlib
+import io
 import re
 
 from botocore.exceptions import ClientError
+from botocore.response import StreamingBody
 
 RANGE_RE = re.compile(r"bytes=(?P<start>\d+)-(?P<end>\d+)")
-
-
-class FakeBody:
-    def __init__(self, data: bytes) -> None:
-        self.data = data
-
-    def __enter__(self) -> "FakeBody":
-        return self
-
-    def __exit__(self, *args) -> None:
-        pass
-
-    def read(self, size: int | None = None) -> bytes:
-        return self.data if size is None else self.data[:size]
-
-    def iter_chunks(self, chunk_size: int = 4096):
-        for start in range(0, len(self.data), chunk_size):
-            yield self.data[start : start + chunk_size]
 
 
 class FakeS3Client:
@@ -53,7 +37,8 @@ class FakeS3Client:
         if Range and (match := RANGE_RE.match(Range)):
             start = int(match.group("start"))
             data = data[start : int(match.group("end")) + 1]
-        return {"Body": FakeBody(data)}
+        # the real body, whose "with" hands out the raw urllib3 stream
+        return {"Body": StreamingBody(io.BytesIO(data), len(data))}
 
     def delete_object(self, Bucket, Key) -> dict:
         self.objects.pop(Key, None)
