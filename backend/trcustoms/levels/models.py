@@ -109,11 +109,17 @@ class LevelQuerySet(models.QuerySet):
         has_coauthors = Exists(
             Level.authors.through.objects.filter(level_id=OuterRef("pk"))[1:]
         )
-        best_rating = (
+        best_work = (
             public_levels.filter(~has_coauthors)
             .filter(authors=OuterRef("pk"), rating_class__position__gt=0)
-            .order_by("-rating_class__position")
-            .values("rating_class__position")[:1]
+            # Award one release per author, even when rating classes tie.
+            .order_by(
+                "-rating_class__position",
+                "-rating_count",
+                "release_date",
+                "pk",
+            )
+            .values("pk")[:1]
         )
         # Restrict the planner's hashed EXISTS subplans to this batch, rather
         # than calculating rankings for the whole catalogue before LIMIT.
@@ -142,8 +148,8 @@ class LevelQuerySet(models.QuerySet):
             is_best_work=(
                 ~has_coauthors
                 & Exists(
-                    authors.annotate(best_rating=Subquery(best_rating)).filter(
-                        best_rating=OuterRef("rating_class__position")
+                    authors.annotate(best_work=Subquery(best_work)).filter(
+                        best_work=OuterRef("pk")
                     )
                 )
             ),

@@ -98,14 +98,14 @@ def test_event_and_ai_labels_follow_current_data() -> None:
 
 
 @pytest.mark.django_db
-def test_best_work_includes_positive_ties_and_ignores_hidden_competitors() -> (
-    None
-):
+def test_best_work_selects_one_winner_and_ignores_hidden_competitors() -> None:
     author = UserFactory()
     positive = RatingClassFactory(target=RatingClassSubject.LEVEL, position=1)
     best = RatingClassFactory(target=RatingClassSubject.LEVEL, position=2)
     higher = RatingClassFactory(target=RatingClassSubject.LEVEL, position=3)
-    lower = LevelFactory(authors=[author], rating_class=positive)
+    lower = LevelFactory(
+        authors=[author], rating_class=positive, rating_count=100
+    )
     tied = [
         LevelFactory(authors=[author], rating_class=best) for _ in range(2)
     ]
@@ -117,14 +117,96 @@ def test_best_work_includes_positive_ties_and_ignores_hidden_competitors() -> (
         rating_class=higher,
         release_date=timezone.localdate() + timedelta(days=1),
     )
+    LevelFactory(authors=[author], rating_class=higher, is_deleted=True)
     assert "best-work" not in labels_for(lower)
-    for level in tied:
-        assert "best-work" in labels_for(level)
+    assert "best-work" in labels_for(tied[0])
+    assert "best-work" not in labels_for(tied[1])
     assert "best-work" not in labels_for(hidden)
     assert "best-work" not in labels_for(future)
     Level.objects.filter(pk=lower.pk).update(rating_class=higher)
     assert "best-work" in labels_for(lower)
     assert "best-work" not in labels_for(tied[0])
+
+
+@pytest.mark.django_db
+def test_best_work_breaks_rating_class_ties_by_rating_count() -> None:
+    author = UserFactory()
+    best = RatingClassFactory(target=RatingClassSubject.LEVEL, position=4)
+    popular = LevelFactory(
+        authors=[author], rating_class=best, rating_count=28
+    )
+    newer = LevelFactory(authors=[author], rating_class=best, rating_count=12)
+
+    assert "best-work" in labels_for(popular)
+    assert "best-work" not in labels_for(newer)
+
+    Level.objects.filter(pk=newer.pk).update(rating_count=29)
+    assert "best-work" not in labels_for(popular)
+    assert "best-work" in labels_for(newer)
+
+
+@pytest.mark.django_db
+def test_best_work_breaks_equal_rating_counts_by_release_date_then_id() -> (
+    None
+):
+    author = UserFactory()
+    best = RatingClassFactory(target=RatingClassSubject.LEVEL, position=4)
+    newer = LevelFactory(authors=[author], rating_class=best, rating_count=12)
+    older = LevelFactory(
+        authors=[author],
+        rating_class=best,
+        rating_count=12,
+        release_date=timezone.localdate() - timedelta(days=1),
+    )
+    same_date = LevelFactory(
+        authors=[author],
+        rating_class=best,
+        rating_count=12,
+        release_date=older.release_date,
+    )
+
+    assert "best-work" in labels_for(older)
+    assert "best-work" not in labels_for(newer)
+    assert "best-work" not in labels_for(same_date)
+
+
+@pytest.mark.django_db
+def test_best_work_is_unique_per_author_across_filtered_lists_and_details(
+    api_client: APIClient,
+) -> None:
+    author = UserFactory()
+    best = RatingClassFactory(target=RatingClassSubject.LEVEL, position=4)
+    winner = LevelFactory(
+        name="Winning solo release",
+        authors=[author],
+        rating_class=best,
+        rating_count=28,
+    )
+    loser = LevelFactory(
+        name="Lower count solo release",
+        authors=[author],
+        rating_class=best,
+        rating_count=12,
+    )
+    other_author_winner = LevelFactory(
+        name="Another author's solo release",
+        authors=[UserFactory(username="other_author")],
+        rating_class=best,
+        rating_count=1,
+    )
+
+    for level in [winner, loser, other_author_winner]:
+        expected = level != loser
+        assert ("best-work" in labels_for(level)) == expected
+        response = api_client.get("/api/levels/", {"search": level.name})
+        assert response.status_code == 200
+        results = response.json()["results"]
+        assert [item["id"] for item in results] == [level.pk]
+        assert ("best-work" in results[0]["labels"]) == expected
+
+        response = api_client.get(f"/api/levels/{level.pk}/")
+        assert response.status_code == 200
+        assert ("best-work" in response.json()["labels"]) == expected
 
 
 @pytest.mark.django_db
